@@ -71,13 +71,13 @@ int main(int argc, char* argv[]) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        int ivLen = tool.advisableIvLen();
+        int ivLen = tool.requiredIvLen();
         if (ivLen <= 0) {
             std::cerr << "Cannot get IV len" << std::endl;
             return 1;
         }
         std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
-        int tagLen = tool.advisableTagLen();
+        int tagLen = tool.requiredTagLen();
         if (tagLen < 0) {
             std::cerr << "Cannot get tag len" << std::endl;
             return 1;

@@ -15,6 +15,7 @@ public:
     static constexpr int DEFAULT_ITER = 100000;
     
     explicit AesTool(const EVP_CIPHER* cipherType);
+    virtual ~AesTool() = default;
 
     AesTool(const AesTool&) = delete;
     AesTool& operator=(const AesTool&) = delete;
@@ -25,8 +26,9 @@ public:
     
     bool isValid() const               { return (_cipherType != nullptr); }
     bool isConfigured() const          { return (bool) _key; }
-    int advisableIvLen() const;
-    int advisableTagLen() const;
+    int requiredKeyLen() const;
+    int requiredIvLen() const;
+    int requiredTagLen() const;
 
     bool decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen) const;
     bool decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen) const;

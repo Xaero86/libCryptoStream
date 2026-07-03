@@ -19,8 +19,8 @@ void AesTool::setPassword(const secured_buffer<char> &password, const unsigned c
     
     std::lock_guard<std::mutex> guard(_mutex);
 
-    if (!password || (iter < 1)) {
-        _key.reset();
+    _key.reset();
+    if (!password || (saltlen < 1) || (iter < 1)) {
         return;
     }
     
@@ -42,6 +42,11 @@ void AesTool::setKey(const secured_buffer<unsigned char> &key)
     
     std::lock_guard<std::mutex> guard(_mutex);
 
+    _key.reset();
+    if (key.currentSize() != requiredKeyLen()) {
+        return;
+    }
+    
     _key.reset(key.currentSize());
     _key.appendData(key.get(), key.currentSize());
 }
@@ -52,13 +57,19 @@ void AesTool::reset()
     _key.reset();
 }
 
-int AesTool::advisableIvLen() const
+int AesTool::requiredKeyLen() const
+{
+    if (!isValid()) { return -1; }
+    return EVP_CIPHER_get_key_length(_cipherType);
+}
+
+int AesTool::requiredIvLen() const
 {
     if (!isValid()) { return -1; }
     return EVP_CIPHER_get_iv_length(_cipherType);
 }
 
-int AesTool::advisableTagLen() const
+int AesTool::requiredTagLen() const
 {
     if (!isValid()) { return -1; }
     if (_cipherType == EVP_aes_256_gcm()) {
@@ -95,6 +106,11 @@ bool AesTool::decryptInternal(std::ostream &out, std::istream &in, const unsigne
         if (EVP_CIPHER_CTX_ctrl(uCtx.get(), EVP_CTRL_GCM_SET_IVLEN, ivLen, nullptr) <= 0) {
             return false;
         }
+        if (tagLen != requiredTagLen()) {
+            return false;
+        }
+    } else if (ivLen != requiredIvLen()) {
+        return false;
     }
     if (EVP_DecryptInit_ex(uCtx.get(), nullptr, nullptr, (unsigned char*) _key.get(), localIv.get()) <= 0) {
         return false;
@@ -169,8 +185,8 @@ bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *
 
 bool AesTool::decrypt(std::ostream &out, std::istream &in) const
 {
-    int ivLen = advisableIvLen();
-    int tagLen = advisableTagLen();
+    int ivLen = requiredIvLen();
+    int tagLen = requiredTagLen();
     return decryptInternal(out, in, nullptr, ivLen, nullptr, tagLen, true);
 }
 
@@ -197,6 +213,11 @@ bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char
         if (EVP_CIPHER_CTX_ctrl(uCtx.get(), EVP_CTRL_GCM_SET_IVLEN, ivLen, nullptr) <= 0) {
             return false;
         }
+        if (tagLen != requiredTagLen()) {
+            return false;
+        }
+    } else if (ivLen != requiredIvLen()) {
+        return false;
     }
     if (EVP_EncryptInit_ex(uCtx.get(), nullptr, nullptr, (unsigned char*) _key.get(), iv) <= 0) {
         return false;
@@ -252,12 +273,12 @@ bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, in
 
 bool AesTool::encrypt(std::ostream &out, std::istream &in) const
 {
-    int ivLen = advisableIvLen();
+    int ivLen = requiredIvLen();
     if (ivLen < 0) {
         return false;
     }
     std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
-    int tagLen = advisableTagLen();
+    int tagLen = requiredTagLen();
     if (tagLen < 0) {
         return false;
     }

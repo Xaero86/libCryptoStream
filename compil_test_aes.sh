@@ -5,7 +5,7 @@
 EXE_TEST_AES=testAes$EXE_SUFFIX
 BIN_DIR=./bin
 
-mkdir $BIN_DIR
+mkdir -p $BIN_DIR
 
 g++ src/aestool.cpp test/testaes.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_AES
 
@@ -108,7 +108,6 @@ testEncrypt2() {
   local refFile=$REF_DIR/$clearRef
   local outEncFile=$OUT_DIR/$AES_ENCRYPT_OUT
   local outDecFile=$OUT_DIR/$AES_DECRYPT_OUT
-  local ivFile=$OUT_DIR/$AES_IV_OUT
   if [ "$mode" != "aes-256-gcm" ]
   then
     local tagFile=
