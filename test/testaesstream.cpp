@@ -4,8 +4,7 @@
 #include <iostream>
 #include <memory>
 
-//#define BUF_SIZE 4531
-#define BUF_SIZE 1024 * 1024
+#define BUF_SIZE 12 * 1024
 
 std::size_t getStreamSize(std::ifstream &stream) {
     stream.seekg(0, std::istream::end);
@@ -22,18 +21,18 @@ bool encrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     int ivLen = EVP_CIPHER_get_iv_length(cipherType);
     if (ivLen <= 0) {
         std::cerr << "Cannot get IV len" << std::endl;
-        return 1;
+        return false;
     }
     std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
     std::ifstream in(inFile, std::ios::binary);
     if (!in) {
         std::cerr << "Cannot open input file" << std::endl;
-        return 1;
+        return false;
     }
     ofaesstream out(outFile, cipherType, password, salt.get(), salt.currentSize(), iv.get(), ivLen);
     if (!out) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -42,15 +41,15 @@ bool encrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream ivStream(ivFile, std::ios::binary);
     if (!ivStream) {
         std::cerr << "Cannot open IV file" << std::endl;
-        return 1;
+        return false;
     }
     ivStream.write((char*) iv.get(), ivLen);
-    return 0;
+    return true;
 }
 
 bool encrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -58,12 +57,12 @@ bool encrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     std::ifstream in(inFile, std::ios::binary);
     if (!in) {
         std::cerr << "Cannot open input file" << std::endl;
-        return 1;
+        return false;
     }
     ofaesstream out(outFile, cipherType, password, salt.get(), salt.currentSize());
     if (!out) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -72,9 +71,9 @@ bool encrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 bool encryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -83,18 +82,18 @@ bool encryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     int ivLen = EVP_CIPHER_get_iv_length(cipherType);
     if (ivLen <= 0) {
         std::cerr << "Cannot get IV len" << std::endl;
-        return 1;
+        return false;
     }
     std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
     std::ifstream in(inFile, std::ios::binary);
     if (!in) {
         std::cerr << "Cannot open input file" << std::endl;
-        return 1;
+        return false;
     }
     ofaesstream out(outFile, cipherType, password, salt.get(), salt.currentSize(), iv.get(), ivLen);
     if (!out) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -103,19 +102,19 @@ bool encryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream ivStream(ivFile, std::ios::binary);
     if (!ivStream) {
         std::cerr << "Cannot open IV file" << std::endl;
-        return 1;
+        return false;
     }
     ivStream.write((char*) iv.get(), ivLen);
     
     std::ifstream inSeek(inSeekFile, std::ios::binary);
     if (!inSeek) {
         std::cerr << "Cannot open seek file" << std::endl;
-        return 1;
+        return false;
     }
     
     std::unique_ptr<char[]> seekDeb(new char[seekDebLen]);
@@ -133,7 +132,7 @@ bool encryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     out.write(seekCur.get(), seekCurLen);
     out.seekp(seekEndPos, std::ios_base::end);
     out.write(seekEnd.get(), seekEndLen);
-    return 0;
+    return true;
 }
 
 bool encryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -142,12 +141,12 @@ bool encryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     std::ifstream in(inFile, std::ios::binary);
     if (!in) {
         std::cerr << "Cannot open input file" << std::endl;
-        return 1;
+        return false;
     }
     ofaesstream out(outFile, cipherType, password, salt.get(), salt.currentSize());
     if (!out) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -156,13 +155,13 @@ bool encryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
     
     std::ifstream inSeek(inSeekFile, std::ios::binary);
     if (!inSeek) {
         std::cerr << "Cannot open seek file" << std::endl;
-        return 1;
+        return false;
     }
     
     std::unique_ptr<char[]> seekDeb(new char[seekDebLen]);
@@ -180,7 +179,7 @@ bool encryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     out.write(seekCur.get(), seekCurLen);
     out.seekp(seekEndPos, std::ios_base::end);
     out.write(seekEnd.get(), seekEndLen);
-    return 0;
+    return true;
 }
 
 bool decrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -188,12 +187,12 @@ bool decrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     std::ifstream ivStream(ivFile, std::ios::binary);
     if (!ivStream) {
         std::cerr << "Cannot open IV file" << std::endl;
-        return 1;
+        return false;
     }
     std::size_t ivLen = getStreamSize(ivStream);
     if (ivLen == 0) {
         std::cerr << "Fail to read IV" << std::endl;
-        return 1;
+        return false;
     }
     std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
     ivStream.read((char*) iv.get(), ivLen);
@@ -201,12 +200,12 @@ bool decrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     ifaesstream in(inFile, cipherType, password, salt.get(), salt.currentSize(), iv.get(), ivLen);
     if (!in) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream out(outFile, std::ios::binary);
     if (!out) {
         std::cerr << "Cannot open output file" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -215,9 +214,9 @@ bool decrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 bool decrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -225,12 +224,12 @@ bool decrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     ifaesstream in(inFile, cipherType, password, salt.get(), salt.currentSize());
     if (!in) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream out(outFile, std::ios::binary);
     if (!out) {
         std::cerr << "Cannot open output file" << std::endl;
-        return 1;
+        return false;
     }
     char buf[BUF_SIZE];
     while (!in.eof() && !in.fail() && !out.fail()) {
@@ -239,9 +238,9 @@ bool decrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
     }
     if (out.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 bool decryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -250,12 +249,12 @@ bool decryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     std::ifstream ivStream(ivFile, std::ios::binary);
     if (!ivStream) {
         std::cerr << "Cannot open IV file" << std::endl;
-        return 1;
+        return false;
     }
     std::size_t ivLen = getStreamSize(ivStream);
     if (ivLen == 0) {
         std::cerr << "Fail to read IV" << std::endl;
-        return 1;
+        return false;
     }
     std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
     ivStream.read((char*) iv.get(), ivLen);
@@ -263,12 +262,12 @@ bool decryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     ifaesstream in(inFile, cipherType, password, salt.get(), salt.currentSize(), iv.get(), ivLen);
     if (!in) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream out(outFile, std::ios::binary);
     if (!out) {
         std::cerr << "Cannot open output file" << std::endl;
-        return 1;
+        return false;
     }
     
     std::unique_ptr<char[]> seekDeb(new char[seekDebLen]);
@@ -286,9 +285,9 @@ bool decryptSeek1(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     
     if (in.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 bool decryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const secured_buffer<unsigned char> &salt,
@@ -297,12 +296,12 @@ bool decryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     ifaesstream in(inFile, cipherType, password, salt.get(), salt.currentSize());
     if (!in) {
         std::cerr << "Cannot initialize aes stream" << std::endl;
-        return 1;
+        return false;
     }
     std::ofstream out(outFile, std::ios::binary);
     if (!out) {
         std::cerr << "Cannot open output file" << std::endl;
-        return 1;
+        return false;
     }
     
     std::unique_ptr<char[]> seekDeb(new char[seekDebLen]);
@@ -320,9 +319,9 @@ bool decryptSeek2(const EVP_CIPHER* cipherType, const secured_buffer<char> &pass
     
     if (in.fail()) {
         std::cerr << "aes stream fail" << std::endl;
-        return 1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 int main(int argc, char* argv[]) {
@@ -366,55 +365,55 @@ int main(int argc, char* argv[]) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return encrypt1(cipherType, password, salt, inFile, outFile, argv[7]);
+        return encrypt1(cipherType, password, salt, inFile, outFile, argv[7])?0:1;
     } else if (strcmp(testId, "e2") == 0) {
         if (argc != 7) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return encrypt2(cipherType, password, salt, inFile, outFile);
+        return encrypt2(cipherType, password, salt, inFile, outFile)?0:1;
     } else if (strcmp(testId, "es1") == 0) {
         if (argc != 15) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
         return encryptSeek1(cipherType, password, salt, inFile, outFile, argv[7], argv[8],
-                            atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]), atoi(argv[14]));
+                            atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]), atoi(argv[14]))?0:1;
     } else if (strcmp(testId, "es2") == 0) {
         if (argc != 14) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
         return encryptSeek2(cipherType, password, salt, inFile, outFile, argv[7],
-                            atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]));
+                            atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]))?0:1;
     } else if (strcmp(testId, "d1") == 0) {
         if (argc != 8) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return decrypt1(cipherType, password, salt, inFile, outFile, argv[7]);
+        return decrypt1(cipherType, password, salt, inFile, outFile, argv[7])?0:1;
     } else if (strcmp(testId, "d2") == 0) {
         if (argc != 7) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return decrypt2(cipherType, password, salt, inFile, outFile);
+        return decrypt2(cipherType, password, salt, inFile, outFile)?0:1;
     } else if (strcmp(testId, "ds1") == 0) {
         if (argc != 14) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
         return decryptSeek1(cipherType, password, salt, inFile, outFile, argv[7],
-                            atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]));
+                            atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]), atoi(argv[13]))?0:1;
     } else if (strcmp(testId, "ds2") == 0) {
         if (argc != 13) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
         return decryptSeek2(cipherType, password, salt, inFile, outFile, 
-                            atoi(argv[7]), atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]));
+                            atoi(argv[7]), atoi(argv[8]), atoi(argv[9]), atoi(argv[10]), atoi(argv[11]), atoi(argv[12]))?0:1;
     } else {
-        std::cerr << "Unknown test id" << std::endl;
+        std::cerr << "Unknown test id: " << testId << std::endl;
         return 1;
     }
     return 1;

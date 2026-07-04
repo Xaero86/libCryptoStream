@@ -185,7 +185,7 @@ int main(int argc, char* argv[]) {
             return 1;
         }
     } else {
-        std::cerr << "Unknown test id" << std::endl;
+        std::cerr << "Unknown test id: " << testId << std::endl;
         return 1;
     }
 }
