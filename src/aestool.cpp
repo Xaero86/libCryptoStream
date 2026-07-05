@@ -197,6 +197,9 @@ bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char
 
     if (!isConfigured()) { return false; }
     
+    if ((RAND_status() != 1) && (RAND_poll() != 1)) {
+        return false;
+    }
     if (RAND_bytes(iv, ivLen) != 1) {
         return false;
     }
@@ -289,5 +292,8 @@ bool AesTool::encrypt(std::ostream &out, std::istream &in) const
 
 bool AesTool::GenerateSalt(unsigned char *salt, int saltlen)
 {
+    if ((RAND_status() != 1) && (RAND_poll() != 1)) {
+        return false;
+    }
     return (RAND_bytes(salt, saltlen) != 1);
 }

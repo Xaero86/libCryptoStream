@@ -279,6 +279,10 @@ oaesbuf::~oaesbuf()
 
 bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
 {
+    if ((RAND_status() != 1) && (RAND_poll() != 1)) {
+        _iv.reset();
+        return false;
+    }
     int ivLen = EVP_CIPHER_get_iv_length(cipherType);
     _iv.reset(ivLen);
     if (RAND_bytes(_iv.get(), ivLen) == 1) {
