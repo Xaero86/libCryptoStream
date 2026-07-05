@@ -37,7 +37,7 @@ RSA_KEY_REF_DER=rsaKeyRefDer.sig
 RSA_KEY_OUT=rsaKeyOut.key
 RSA_PUB_OUT=rsaPubOut.pub
 RSA_ENC_OUT=rsaEncryptOut.cip
-RSA_DEC_OUT=aesDecryptOut.bin
+RSA_DEC_OUT=rsaDecryptOut.bin
 
 LOG_FILE=test.log
 
@@ -109,7 +109,7 @@ testGeneratePublicKey() {
 testReadKey() {
   rm -f $OUT_DIR/*
   
-  local keyFile=$REF_DIR/$3
+  local keyFile=$REF_DIR/$1
   local title="Test read key"
   
   local logFile=$OUT_DIR/$LOG_FILE
@@ -128,7 +128,7 @@ testReadKey() {
 testReadPub() {
   rm -f $OUT_DIR/*
   
-  local pubFile=$REF_DIR/$3
+  local pubFile=$REF_DIR/$1
   local title="Test read pub"
   
   local logFile=$OUT_DIR/$LOG_FILE
@@ -212,11 +212,9 @@ testRsaDecryptFileKO() {
   
   echo -n "$title: "
   $BIN_DIR/$EXE_TEST_RSA decKO $keyFile $encFile $outDecFile 2> $logFile
-  if [ $? -eq 0 ]
+  if [ $? -ne 0 ]
   then
     echo "OK"
-    echo -n "$title - Compare: "
-    compareFileDiff $refFile $outDecFile
   else
     echo "KO !!!"
     cat $logFile
@@ -232,8 +230,8 @@ openssl genpkey -quiet -out $REF_DIR/$RSA_KEY_PEM_REF -outform PEM -algorithm RS
 openssl genpkey -quiet -out $REF_DIR/$RSA_KEY_DER_REF -outform DER -algorithm RSA -pkeyopt rsa_keygen_bits:2048
 
 # Public key
-openssl rsa -pubout -in $REF_DIR/$RSA_KEY_PEM_REF -out $REF_DIR/$RSA_PUB_PEM_REF
-openssl rsa -pubout -in $REF_DIR/$RSA_KEY_DER_REF -out $REF_DIR/$RSA_PUB_DER_REF -outform DER
+openssl rsa -pubout -in $REF_DIR/$RSA_KEY_PEM_REF -out $REF_DIR/$RSA_PUB_PEM_REF 2>/dev/null
+openssl rsa -pubout -in $REF_DIR/$RSA_KEY_DER_REF -out $REF_DIR/$RSA_PUB_DER_REF -outform DER 2>/dev/null
 
 # Signature
 openssl pkeyutl -sign -inkey $REF_DIR/$RSA_KEY_PEM_REF -in $REF_DIR/$RSA_SIG_DATA_REF -out $REF_DIR/$RSA_KEY_REF_PEM

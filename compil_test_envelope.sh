@@ -1,0 +1,318 @@
+#!/bin/bash
+
+. envToSource.sh
+
+EXE_TEST_ENV=testSimpleEnvelope$EXE_SUFFIX
+BIN_DIR=./bin
+
+mkdir -p $BIN_DIR
+
+g++ src/envelope.cpp src/simpleenvelope.cpp test/testenvelopesimple.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_ENV
+
+if [ $? -ne 0 ]
+then
+  exit 1
+fi
+
+TEST_DATA_DIR=./testData
+REF_DIR=$TEST_DATA_DIR/ref
+OUT_DIR=$TEST_DATA_DIR/out
+
+rm -r $TEST_DATA_DIR/
+
+mkdir -p $REF_DIR
+mkdir -p $OUT_DIR
+
+ENV_CLEAR_REF_1=envClearRef1.bin
+ENV_CLEAR_REF_2=envClearRef2.bin
+
+ENV_KEY_PEM_REF=envKeyRefPem.key
+ENV_KEY_DER_REF=envKeyRefDer.key
+ENV_PUB_PEM_REF=envPubRefPem.pub
+ENV_PUB_DER_REF=envPubRefDer.pub
+
+ENV_SEAL_OUT=envSealOut.cip
+ENV_SEAL_IN=envSealIn.cip
+
+LOG_FILE=test.log
+
+compareFile() {
+  [[ "$(md5sum $1 | cut -f 1 -d ' ')" = "$(md5sum $2 | cut -f 1 -d ' ')" ]] && echo "OK" || echo "KO !!!"
+}
+
+compareFileDiff() {
+  [[ "$(md5sum $1 | cut -f 1 -d ' ')" != "$(md5sum $2 | cut -f 1 -d ' ')" ]] && echo "OK" || echo "KO !!!"
+}
+
+testAddKey() {
+  rm -f $OUT_DIR/*
+  
+  local mode=$1
+  local keyFile=$REF_DIR/$2
+  local title="Test add key $mode"
+  
+  local logFile=$OUT_DIR/$LOG_FILE
+  
+  echo -n "$title: "
+  $BIN_DIR/$EXE_TEST_ENV $mode addKey $keyFile 2> $logFile
+  if [ $? -eq 0 ]
+  then
+    echo "OK"
+  else
+    echo "KO !!!"
+    cat $logFile
+  fi
+}
+
+testAddPub() {
+  rm -f $OUT_DIR/*
+  
+  local mode=$1
+  local pubFile=$REF_DIR/$2
+  local title="Test add pub $mode"
+  
+  local logFile=$OUT_DIR/$LOG_FILE
+  
+  echo -n "$title: "
+  $BIN_DIR/$EXE_TEST_ENV $mode addPub $pubFile 2> $logFile
+  if [ $? -eq 0 ]
+  then
+    echo "OK"
+  else
+    echo "KO !!!"
+    cat $logFile
+  fi
+}
+
+testAddKeyAndPub() {
+  rm -f $OUT_DIR/*
+  
+  local mode=$1
+  local keyFile=$REF_DIR/$2
+  local pubFile=$REF_DIR/$3
+  local title="Test add key and pub $mode"
+  
+  local logFile=$OUT_DIR/$LOG_FILE
+  
+  echo -n "$title: "
+  $BIN_DIR/$EXE_TEST_ENV $mode addKeyAndPub $keyFile $pubFile 2> $logFile
+  if [ $? -eq 0 ]
+  then
+    echo "OK"
+  else
+    echo "KO !!!"
+    cat $logFile
+  fi
+}
+
+testSeal() {
+  rm -f $OUT_DIR/*
+  
+  local mode=$1
+  shift
+  local clearRef=$1
+  shift
+  local keyFile=$REF_DIR/$1
+  shift
+  local nbPub=$#
+  local pubs=()
+  for pub in "${@}"; do
+    pubs+=($REF_DIR/$pub)
+  done
+  local title="Test seal $mode $clearRef (nb pub=$nbPub)"
+  
+  local refFile=$REF_DIR/$clearRef
+  local outSealFile=$OUT_DIR/$ENV_SEAL_OUT
+  
+  local keyEncFile=$OUT_DIR/keyEnc.cip
+  local keyDecFile=$OUT_DIR/keyDec.bin
+  local encDataFile=$OUT_DIR/data.cip
+  local decDataFile=$OUT_DIR/data.bin
+  
+  local logFile=$OUT_DIR/$LOG_FILE
+  
+  local nbKeyPos=0
+  local nbKeyLen=1
+  local firstkeyLenPos=$(($nbKeyPos + $nbKeyLen))
+  local keyLenLen=2
+  local firstKeyPos=$(($firstkeyLenPos + $keyLenLen))
+  local keyLen=256
+  local ivLenPos=$(($firstkeyLenPos + $nbPub * ($keyLenLen + $keyLen)))
+  local ivLenLen=2
+  local ivPos=$(($ivLenPos + $ivLenLen))
+  local ivLen=16
+  local dataPos=$(($ivPos + $ivLen))
+  
+  echo -n "$title: "
+  $BIN_DIR/$EXE_TEST_ENV $mode seal $refFile $outSealFile ${pubs[@]} 2> $logFile
+  if [ $? -eq 0 ]
+  then
+    echo "OK"
+    if [ -f $outEncFile ]
+    then
+      echo -n "$title - open sealed: "
+      NB_KEYS=$(dd if=$outSealFile bs=1 count=$nbKeyLen skip=$nbKeyPos 2>/dev/null | hexdump -v -e '/1 "%02x"')
+      if [[ $NB_KEYS -ne $nbPub ]]
+      then
+        echo "KO (nb keys=$NB_KEYS) !!!"
+        return
+      fi
+      KEY_LEN=$(dd if=$outSealFile bs=1 count=$keyLenLen skip=$firstkeyLenPos 2>/dev/null | hexdump -v -e '/1 "%02x"')
+      if [[ "0x$KEY_LEN" -ne $keyLen ]]
+      then
+        echo "KO (key len=$KEY_LEN) !!!"
+        return
+      fi
+      dd if=$outSealFile bs=1 count=$keyLen skip=$firstKeyPos 2>/dev/null > $keyEncFile
+      IV_LEN=$(dd if=$outSealFile bs=1 count=$ivLenLen skip=$ivLenPos 2>/dev/null | hexdump -v -e '/1 "%02x"')
+      if [[ "0x$IV_LEN" -ne 16 ]]
+      then
+        echo "KO (iv len=$IV_LEN) !!!"
+        return
+      fi
+      IV=$(dd if=$outSealFile bs=1 count=$ivLen skip=$ivPos 2>/dev/null | hexdump -v -e '/1 "%02x"')
+      dd if=$outSealFile bs=1 skip=$dataPos 2>/dev/null > $encDataFile
+      
+      openssl pkeyutl -decrypt -in $keyEncFile -inkey $keyFile -out $keyDecFile 2>/dev/null
+      if [ $? -ne 0 ]
+      then
+        echo "KO (decrypt key) !!!"
+        return
+      fi
+      KEY=$(hexdump -v -e '/1 "%02x"' $keyDecFile)
+      openssl $mode -d -md sha256 -K $KEY -iv $IV -in $encDataFile -out $decDataFile
+      if [ $? -ne 0 ]
+      then
+        echo "KO (decrypt data) !!!"
+        return
+      fi
+      echo "OK"
+      echo -n "$title - Compare: "
+      compareFile $refFile $decDataFile
+    fi
+  else
+    echo "KO !!!"
+    cat $logFile
+  fi
+}
+
+testOpen() {
+  rm -f $OUT_DIR/*
+  
+  local mode=$1
+  shift
+  local testKO=""
+  if [ "$1" == "KO" ]
+  then
+    testKO=" KO"
+    shift
+  fi
+  local clearRef=$1
+  shift
+  local keyFile=$REF_DIR/$1
+  shift
+  local nbPub=$#
+  local title="Test open $mode$testKO $clearRef (nb pub=$nbPub)"
+  
+  local refFile=$REF_DIR/$clearRef
+  local inSealFile=$OUT_DIR/$ENV_SEAL_IN
+  
+  local keyEncFile=$OUT_DIR/keyEnc.cip
+  local keyDecFile=$OUT_DIR/keyDec.bin
+  local encDataFile=$OUT_DIR/data.cip
+  local decDataFile=$OUT_DIR/data.bin
+  local ivFile=$OUT_DIR/iv.bin
+  
+  local logFile=$OUT_DIR/$LOG_FILE
+  
+  head -c32 /dev/random > $keyDecFile
+  head -c16 /dev/random > $ivFile
+  KEY=$(hexdump -v -e '/1 "%02x"' $keyDecFile)
+  IV=$(hexdump -v -e '/1 "%02x"' $ivFile)
+  
+  echo -n -e \\x$nbPub > $inSealFile
+  
+  for pub in $@
+  do
+    echo -n -e '\x01\x00' >> $inSealFile
+    openssl pkeyutl -encrypt -in $keyDecFile -pubin -inkey $REF_DIR/$pub -out $keyEncFile 2>/dev/null
+    if [ $? -ne 0 ]
+    then
+      echo "Prepare seal fail (encrypt key)"
+      return
+    fi
+    cat $keyEncFile >> $inSealFile
+  done
+  
+  echo -n -e '\x00\x10' >> $inSealFile
+  cat $ivFile >> $inSealFile
+  
+  openssl $mode -e -md sha256 -K $KEY -iv $IV -in $refFile -out $encDataFile
+  if [ $? -ne 0 ]
+  then
+    echo "Prepare seal fail (encrypt data)"
+    return
+  fi
+  cat $encDataFile >> $inSealFile
+  
+  echo -n "$title: "
+  if [ "X$testKO" != "X KO" ]
+  then
+    $BIN_DIR/$EXE_TEST_ENV $mode open $keyFile $inSealFile $decDataFile 2> $logFile
+    if [ $? -eq 0 ]
+    then
+      echo "OK"
+      echo -n "$title - Compare: "
+      compareFile $refFile $decDataFile
+    else
+      echo "KO !!!"
+      cat $logFile
+    fi
+  else
+    $BIN_DIR/$EXE_TEST_ENV $mode open $keyFile $inSealFile $decDataFile 2> $logFile
+    if [ $? -ne 0 ]
+    then
+      echo "OK"
+    else
+      echo "KO !!!"
+    fi
+  fi
+}
+
+# 1048847 is a prime number greater then 1024^2
+head -c1048847 /dev/random > $REF_DIR/$ENV_CLEAR_REF_1
+head -c102400 /dev/random > $REF_DIR/$ENV_CLEAR_REF_2
+
+# Private key
+openssl genpkey -quiet -out $REF_DIR/$ENV_KEY_PEM_REF -outform PEM -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+openssl genpkey -quiet -out $REF_DIR/$ENV_KEY_DER_REF -outform DER -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+
+# Public key
+openssl rsa -pubout -in $REF_DIR/$ENV_KEY_PEM_REF -out $REF_DIR/$ENV_PUB_PEM_REF 2>/dev/null
+openssl rsa -pubout -in $REF_DIR/$ENV_KEY_DER_REF -out $REF_DIR/$ENV_PUB_DER_REF -outform DER 2>/dev/null
+
+testAddKey aes-256-cbc $ENV_KEY_PEM_REF
+testAddKey aes-256-cbc $ENV_KEY_DER_REF
+testAddPub aes-256-cbc $ENV_PUB_PEM_REF
+testAddPub aes-256-cbc $ENV_PUB_DER_REF
+testAddKeyAndPub aes-256-ctr $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+testAddKeyAndPub aes-256-ctr $ENV_KEY_PEM_REF $ENV_PUB_DER_REF
+
+testSeal aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+testSeal aes-256-cbc $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
+testSeal aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
+testSeal aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+
+testOpen aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+testOpen aes-256-cbc $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
+testOpen aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
+testOpen aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+
+testOpen aes-256-cbc KO $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_PEM_REF
+testOpen aes-256-ctr KO $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_DER_REF
+
+testSeal aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF
+testSeal aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF $ENV_PUB_PEM_REF
+
+testOpen aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF
+testOpen aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF

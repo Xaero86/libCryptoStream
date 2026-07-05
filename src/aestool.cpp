@@ -3,7 +3,8 @@
 #include <memory>
 #include <openssl/rand.h>
 
-AesTool::AesTool(const EVP_CIPHER* cipherType) : _cipherType(cipherType), _key()
+AesTool::AesTool(const EVP_CIPHER* cipherType)
+    : _cipherType(cipherType), _key()
 {
     if (EVP_CIPHER_get_flags(_cipherType) & EVP_CIPH_FLAG_AEAD_CIPHER) {
         // GCM only

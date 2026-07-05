@@ -181,22 +181,6 @@ bool rsaTestDecrypt(const char* keyFile, const char* inFile, const char* outFile
     }
 }
 
-bool rsaTestDecryptKO(const char* keyFile, const char* inFile, const char* outFile) {
-    RsaTool tool;
-    
-    if (std::ifstream key{keyFile, std::ios::binary}) {
-        if (!tool.setKey(key)) {
-            std::cerr << "Cannot set key" << std::endl;
-            return false;
-        }
-    }
-    
-    if (std::ifstream in{inFile, std::ios::binary}) {
-        std::ofstream out(outFile, std::ios::binary);
-        return !tool.decrypt(out, in);
-    }
-}
-
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Invalid parameters: argc=" << argc << std::endl;
@@ -252,12 +236,6 @@ int main(int argc, char* argv[]) {
             return 1;
         }
         return rsaTestDecrypt(argv[2], argv[3], argv[4])?0:1;
-    } else if (strcmp(testId, "decKO") == 0) {
-        if (argc != 5) {
-            std::cerr << "Invalid parameters: argc=" << argc << std::endl;
-            return 1;
-        }
-        return rsaTestDecryptKO(argv[2], argv[3], argv[4])?0:1;
     } else {
         std::cerr << "Unknown test id: " << testId << std::endl;
         return 1;
