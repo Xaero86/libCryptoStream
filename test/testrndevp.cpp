@@ -1,10 +1,11 @@
-#include "simpleenvelope.h"
+#include "evptool.h"
+#include "rndenvelope.h"
 
 #include <fstream>
 #include <iostream>
 
-bool envSimpleTestAddKey(const EVP_CIPHER* cipherType, const char* keyFile) {
-    SimpleEnvelope tool(cipherType);
+bool rndEvpTestAddKey(const EVP_CIPHER* cipherType, const char* keyFile) {
+    EvpTool tool(cipherType, new RndEnvelope);
     
     if (std::ifstream key{keyFile, std::ios::binary}) {
         if (!tool.addKey(key)) {
@@ -17,8 +18,8 @@ bool envSimpleTestAddKey(const EVP_CIPHER* cipherType, const char* keyFile) {
     }
 }
 
-bool envSimpleTestAddPub(const EVP_CIPHER* cipherType, const char* pubFile) {
-    SimpleEnvelope tool(cipherType);
+bool rndEvpTestAddPub(const EVP_CIPHER* cipherType, const char* pubFile) {
+    EvpTool tool(cipherType, new RndEnvelope);
     
     if (std::ifstream pub{pubFile, std::ios::binary}) {
         if (!tool.addKey(pub)) {
@@ -31,8 +32,8 @@ bool envSimpleTestAddPub(const EVP_CIPHER* cipherType, const char* pubFile) {
     }
 }
 
-bool envSimpleTestAddKeyAndPub(const EVP_CIPHER* cipherType, const char* keyFile, const char* pubFile) {
-    SimpleEnvelope tool(cipherType);
+bool rndEvpTestAddKeyAndPub(const EVP_CIPHER* cipherType, const char* keyFile, const char* pubFile) {
+    EvpTool tool(cipherType, new RndEnvelope);
     
     if (std::ifstream pub{pubFile, std::ios::binary}) {
         if (!tool.addKey(pub)) {
@@ -59,8 +60,8 @@ bool envSimpleTestAddKeyAndPub(const EVP_CIPHER* cipherType, const char* keyFile
     }
 }
 
-bool envSimpleTestSeal(const EVP_CIPHER* cipherType, const char* inFile, const char* outFile, int nbPub, char* pubFiles[]) {
-    SimpleEnvelope tool(cipherType);
+bool rndEvpTestSeal(const EVP_CIPHER* cipherType, const char* inFile, const char* outFile, int nbPub, char* pubFiles[]) {
+    EvpTool tool(cipherType, new RndEnvelope);
     
     for (int i = 0; i < nbPub; i++) {
         if (std::ifstream pub{pubFiles[i], std::ios::binary}) {
@@ -77,8 +78,8 @@ bool envSimpleTestSeal(const EVP_CIPHER* cipherType, const char* inFile, const c
     }
 }
 
-bool envSimpleTestOpen(const EVP_CIPHER* cipherType, const char* keyFile, const char* inFile, const char* outFile) {
-    SimpleEnvelope tool(cipherType);
+bool rndEvpTestOpen(const EVP_CIPHER* cipherType, const char* inFile, const char* outFile, const char* keyFile) {
+    EvpTool tool(cipherType, new RndEnvelope);
     
     if (std::ifstream key{keyFile, std::ios::binary}) {
         if (!tool.addKey(key)) {
@@ -117,31 +118,31 @@ int main(int argc, char* argv[]) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return envSimpleTestAddKey(cipherType, argv[3])?0:1;
+        return rndEvpTestAddKey(cipherType, argv[3])?0:1;
     } else if (strcmp(testId, "addPub") == 0) {
         if (argc != 4) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return envSimpleTestAddPub(cipherType, argv[3])?0:1;
+        return rndEvpTestAddPub(cipherType, argv[3])?0:1;
     } else if (strcmp(testId, "addKeyAndPub") == 0) {
         if (argc != 5) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return envSimpleTestAddKeyAndPub(cipherType, argv[3], argv[4])?0:1;
+        return rndEvpTestAddKeyAndPub(cipherType, argv[3], argv[4])?0:1;
     } else if (strcmp(testId, "seal") == 0) {
         if (argc < 6) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return envSimpleTestSeal(cipherType, argv[3], argv[4], argc-5, &argv[5])?0:1;
+        return rndEvpTestSeal(cipherType, argv[3], argv[4], argc-5, &argv[5])?0:1;
     } else if (strcmp(testId, "open") == 0) {
         if (argc != 6) {
             std::cerr << "Invalid parameters: argc=" << argc << std::endl;
             return 1;
         }
-        return envSimpleTestOpen(cipherType, argv[3], argv[4], argv[5])?0:1;
+        return rndEvpTestOpen(cipherType, argv[3], argv[4], argv[5])?0:1;
     } else {
         std::cerr << "Unknown test id: " << testId << std::endl;
         return 1;

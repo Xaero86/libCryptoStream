@@ -212,7 +212,7 @@ bool decrypt1(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
         in.read(buf, BUF_SIZE);
         out.write(buf, in.gcount());
     }
-    if (out.fail()) {
+    if (!in.eof()) {
         std::cerr << "aes stream fail" << std::endl;
         return false;
     }
@@ -236,7 +236,7 @@ bool decrypt2(const EVP_CIPHER* cipherType, const secured_buffer<char> &password
         in.read(buf, BUF_SIZE);
         out.write(buf, in.gcount());
     }
-    if (out.fail()) {
+    if (!in.eof()) {
         std::cerr << "aes stream fail" << std::endl;
         return false;
     }

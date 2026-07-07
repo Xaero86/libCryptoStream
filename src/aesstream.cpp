@@ -42,6 +42,7 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     _iv.appendData(iv, ivLen);
     
     _uCtxDec.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxDec) { return; }
     if (EVP_DecryptInit_ex(_uCtxDec.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxDec.reset();
     }
@@ -58,6 +59,7 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     _iv.appendData(iv, ivLen);
     
     _uCtxDec.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxDec) { return; }
     if (EVP_DecryptInit_ex(_uCtxDec.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxDec.reset();
     }
@@ -73,6 +75,7 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     if (!readIv(cipherType)) { return; }
     
     _uCtxDec.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxDec) { return; }
     if (EVP_DecryptInit_ex(_uCtxDec.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxDec.reset();
     }
@@ -87,6 +90,7 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     if (!readIv(cipherType)) { return; }
     
     _uCtxDec.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxDec) { return; }
     if (EVP_DecryptInit_ex(_uCtxDec.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxDec.reset();
     }
@@ -223,6 +227,7 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     memcpy(iv, _iv.get(), _iv.currentSize());
     
     _uCtxEnc.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxEnc) { return; }
     if (EVP_EncryptInit_ex(_uCtxEnc.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxEnc.reset();
     }
@@ -236,6 +241,7 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     memcpy(iv, _iv.get(), _iv.currentSize());
     
     _uCtxEnc.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxEnc) { return; }
     if (EVP_EncryptInit_ex(_uCtxEnc.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxEnc.reset();
     }
@@ -253,6 +259,7 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     _offsetInput = _iv.currentSize();
     
     _uCtxEnc.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxEnc) { return; }
     if (EVP_EncryptInit_ex(_uCtxEnc.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxEnc.reset();
     }
@@ -267,14 +274,10 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     _offsetInput = _iv.currentSize();
     
     _uCtxEnc.reset(EVP_CIPHER_CTX_new());
+    if (!_uCtxEnc) { return; }
     if (EVP_EncryptInit_ex(_uCtxEnc.get(), cipherType, nullptr, key.get(), _iv.get()) <= 0) {
         _uCtxEnc.reset();
     }
-}
-
-oaesbuf::~oaesbuf()
-{
-    finalize();
 }
 
 bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
@@ -294,9 +297,14 @@ bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
     }
 }
 
+oaesbuf::~oaesbuf()
+{
+    finalize();
+}
+
 void oaesbuf::finalize()
 {
-    if (!_finalized) {
+    if (!_finalized && isValid()) {
         _finalized = true;
         sync();
 

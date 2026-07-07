@@ -1,79 +1,75 @@
 #ifndef ENVELOPE_H
 #define ENVELOPE_H
 
-#include "securetype.h"
-
 #include <memory>
 #include <vector>
-#include <mutex>
-#include <openssl/evp.h>
+#include <streambuf>
 
 class Envelope
 {
 public:
-    explicit Envelope(const EVP_CIPHER* cipherType);
+    explicit Envelope() : _dataPos(-1), _footerPos(-1) {}
 
     Envelope(const Envelope&) = delete;
     Envelope& operator=(const Envelope&) = delete;
     
-    void reset();
-    bool addKey(std::istream &in);
-    bool addKey(const secured_buffer<unsigned char> &in);
-    void clearKeys();
+    virtual void reset();
     
-    bool isValid() const               { return (_cipherType != nullptr); }
-    bool hasPrivateKey() const         { return _hasPrivateKey; }
-    bool hasPublicKey() const          { return _hasPublicKey; }
-
-    bool open(std::ostream &out, std::istream &in) const;
-    bool seal(std::ostream &out, std::istream &in) const;
-
-    static std::size_t InStreamSize(std::istream &in);
-
+    std::size_t ivLen() const;
+    unsigned char* iv() const;
+    void resetIv(std::size_t ivLen);
+    
+    std::size_t nbKeys() const;
+    std::size_t keyLen(std::size_t index) const;
+    unsigned char* key(std::size_t index) const;
+    unsigned char* addKey(std::size_t keyLen);
+    void setKeyLen(std::size_t index, std::size_t keyLen);
+    
+    std::streambuf::pos_type dataPos() const    { return _dataPos; }
+    std::streambuf::pos_type footerPos() const  { return _footerPos; }
+    
+    virtual bool read(std::streambuf *in) = 0;
+    virtual bool writeHeader(std::streambuf *out) = 0;
+    virtual bool writeFooter(std::streambuf *out) = 0;
+    
 protected:
+    std::streambuf::pos_type    _dataPos;
+    std::streambuf::pos_type    _footerPos;
+    
+private:
     struct InternalBuffer final {
-        explicit InternalBuffer(std::size_t maxLen, std::size_t len = 0) : 
-            _data(new unsigned char[maxLen]), _maxLen(maxLen), _len(len) {}
+        explicit InternalBuffer()
+            : _data(nullptr), _len(0) {}
+        explicit InternalBuffer(std::size_t len)
+            : _data(new unsigned char[len]), _len(len) {}
         virtual ~InternalBuffer() {
             delete[] _data;
         }
         InternalBuffer(const InternalBuffer&) = delete;
         InternalBuffer(InternalBuffer&& src) noexcept {
             _data = src._data;
-            _maxLen = src._maxLen;
             _len = src._len;
             src._data = nullptr;
-            src._maxLen = 0;
             src._len = 0;
-        }
-        
-        InternalBuffer& operator=(InternalBuffer&& src) noexcept {
-            _data = src._data;
-            _maxLen = src._maxLen;
-            _len = src._len;
-            src._data = nullptr;
-            src._maxLen = 0;
-            src._len = 0;
-            return *this;
         }
         InternalBuffer& operator=(const InternalBuffer&) = delete;
         
+        void reset() {
+            delete[] _data;
+            _data = nullptr;
+            _len = 0;
+        }
+        void reset(std::size_t len) {
+            delete[] _data;
+            _data = new unsigned char[len];
+            _len = len;
+        }
         unsigned char *_data;
-        std::size_t _maxLen;
         std::size_t _len;
     };
 
-    virtual std::pair<bool,std::size_t> readEnvelope(std::vector<InternalBuffer> &vek, InternalBuffer &iv, std::istream &in) const = 0;
-    virtual void writeEnvelopeHeader(std::ostream &out, std::vector<InternalBuffer> &vek, InternalBuffer &iv) const = 0;
-    virtual void writeEnvelopeFooter(std::ostream &out, std::vector<InternalBuffer> &vek, InternalBuffer &iv) const = 0;
-
-private:
-    const EVP_CIPHER*     _cipherType;
-    std::vector<std::unique_ptr<EVP_PKEY, decltype(&::EVP_PKEY_free)>> _vKey;
-    bool                  _hasPrivateKey;
-    bool                  _hasPublicKey;
-
-    mutable std::mutex    _mutex;
+    InternalBuffer              _iv;
+    std::vector<InternalBuffer> _keys;
 };
 
-#endif // ENVELOPE_H
+#endif // ENVELOPE_TOOL_H

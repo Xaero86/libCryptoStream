@@ -9,56 +9,64 @@
 #include <arpa/inet.h>
 #endif
 
-std::pair<bool,std::size_t> SimpleEnvelope::readEnvelope(std::vector<InternalBuffer> &vek, InternalBuffer &iv, std::istream &in) const
+bool SimpleEnvelope::read(std::streambuf *in)
 {
-    if (!in.good()) { throw std::exception(); }
+    std::streamsize nbRead;
     uint8_t nbKeys;
-    in.read((char*) &nbKeys, sizeof(nbKeys));
     
-    if (!in.good()) { throw std::exception(); }
+    nbRead = in->sgetn((char*) &nbKeys, sizeof(nbKeys));
+    if (nbRead != sizeof(nbKeys)) { return false; }
+    
     for (int i = 0; i < nbKeys; i++) {
         uint16_t inKeyLen;
-        in.read((char*) &inKeyLen, sizeof(inKeyLen));
-        if (!in.good()) { throw std::exception(); }
+        nbRead = in->sgetn((char*) &inKeyLen, sizeof(inKeyLen));
+        if (nbRead != sizeof(inKeyLen)) { return false; }
         inKeyLen = ntohs(inKeyLen);
-        InternalBuffer ek(inKeyLen, inKeyLen);
-        in.read((char*) ek._data, inKeyLen);
-        if (!in.good()) { throw std::exception(); }
-        vek.push_back(std::move(ek));
+        unsigned char* keyData = addKey(inKeyLen);
+        nbRead = in->sgetn((char*) keyData, inKeyLen);
+        if (nbRead != inKeyLen) { return false; }
     }
     
     uint16_t inIvLen;
-    in.read((char*) &inIvLen, sizeof(inIvLen));
-    if (!in.good()) { throw std::exception(); }
-    iv._len = ntohs(inIvLen);
-    if (!in.good()) { throw std::exception(); }
-    in.read((char*) iv._data, (std::streamsize) iv._len);
-    if (in.fail()) { throw std::exception(); }
+    nbRead = in->sgetn((char*) &inIvLen, sizeof(inIvLen));
+    if (nbRead != sizeof(inIvLen)) { return false; }
+    uint16_t ivLen = ntohs(inIvLen);
+    resetIv(ivLen);
+    nbRead = in->sgetn((char*) iv(), ivLen);
+    if (nbRead != ivLen) { return false; }
     
-    return {false,0};
+    _dataPos = in->pubseekoff(0, std::ios_base::cur, std::ios_base::in);
+    _footerPos = -1;
+    return true;
 }
 
-void SimpleEnvelope::writeEnvelopeHeader(std::ostream &out, std::vector<InternalBuffer> &vek, InternalBuffer &iv) const
+bool SimpleEnvelope::writeHeader(std::streambuf *out)
 {
+    std::streamsize nbWrite;
     uint16_t lenBE;
-    if (!out.good()) { throw std::exception(); }
-    uint8_t nbKeys = vek.size();
-    out.write((const char*) &nbKeys, sizeof(nbKeys));
-    if (!out.good()) { throw std::exception(); }
-    for (const InternalBuffer& ek : vek) {
-        lenBE = htons((uint16_t) ek._len);
-        out.write((const char*) &lenBE, sizeof(lenBE));
-        if (!out.good()) { throw std::exception(); }
-        out.write((const char*) ek._data, (std::streamsize) ek._len);
-        if (!out.good()) { throw std::exception(); }
+    uint8_t nbK = nbKeys();
+    
+    nbWrite = out->sputn((const char*) &nbK, sizeof(nbK));
+    if (nbWrite != sizeof(nbK)) { return false; }
+    for (int i = 0; i < nbK; i++) {
+        lenBE = htons((uint16_t) keyLen(i));
+        nbWrite = out->sputn((const char*) &lenBE, sizeof(lenBE));
+        if (nbWrite != sizeof(lenBE)) { return false; }
+        nbWrite = out->sputn((const char*) key(i), keyLen(i));
+        if (nbWrite != keyLen(i)) { return false; }
     }
     
-    lenBE = htons((uint16_t) iv._len);
-    out.write((const char*) &lenBE, sizeof(lenBE));
-    if (!out.good()) { throw std::exception(); }
-    out.write((const char*) iv._data, (std::streamsize) iv._len);
-    if (!out.good()) { throw std::exception(); }
+    lenBE = htons((uint16_t) ivLen());
+    nbWrite = out->sputn((const char*) &lenBE, sizeof(lenBE));
+    if (nbWrite != sizeof(lenBE)) { return false; }
+    nbWrite = out->sputn((const char*) iv(), ivLen());
+    if (nbWrite != ivLen()) { return false; }
+    
+    _dataPos = out->pubseekoff(0, std::ios_base::cur, std::ios_base::out);
+    return true;
 }
 
-void SimpleEnvelope::writeEnvelopeFooter(std::ostream &out, std::vector<InternalBuffer> &vek, InternalBuffer &iv) const
-{}
+bool SimpleEnvelope::writeFooter(std::streambuf *out)
+{
+    return true;
+}

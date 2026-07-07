@@ -8,8 +8,8 @@
 #include <ostream>
 #include <fstream>
 #include <memory>
-#include <openssl/aes.h>
 #include <openssl/evp.h>
+#include <openssl/aes.h>
 
 class aesbuf: public std::streambuf
 {
@@ -59,7 +59,7 @@ protected:
 
 private:
     std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)> _uCtxDec;
-    char                                                              _bufferDec[BUFFER_SIZE];
+    char                                                              _bufferDec[BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH];
     
     bool readIv(const EVP_CIPHER* cipherType);
     int readNextData();

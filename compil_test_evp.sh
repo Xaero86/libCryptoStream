@@ -2,12 +2,12 @@
 
 . envToSource.sh
 
-EXE_TEST_ENV=testSimpleEnvelope$EXE_SUFFIX
+EXE_TEST_EVP=testSimpleEvp$EXE_SUFFIX
 BIN_DIR=./bin
 
 mkdir -p $BIN_DIR
 
-g++ src/envelope.cpp src/simpleenvelope.cpp test/testenvelopesimple.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_ENV
+g++ src/evptool.cpp src/envelope.cpp src/simpleenvelope.cpp test/testsimpleevp.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_EVP
 
 if [ $? -ne 0 ]
 then
@@ -23,16 +23,16 @@ rm -r $TEST_DATA_DIR/
 mkdir -p $REF_DIR
 mkdir -p $OUT_DIR
 
-ENV_CLEAR_REF_1=envClearRef1.bin
-ENV_CLEAR_REF_2=envClearRef2.bin
+EVP_CLEAR_REF_1=evpClearRef1.bin
+EVP_CLEAR_REF_2=evpClearRef2.bin
 
-ENV_KEY_PEM_REF=envKeyRefPem.key
-ENV_KEY_DER_REF=envKeyRefDer.key
-ENV_PUB_PEM_REF=envPubRefPem.pub
-ENV_PUB_DER_REF=envPubRefDer.pub
+EVP_KEY_PEM_REF=evpKeyRefPem.key
+EVP_KEY_DER_REF=evpKeyRefDer.key
+EVP_PUB_PEM_REF=evpPubRefPem.pub
+EVP_PUB_DER_REF=evpPubRefDer.pub
 
-ENV_SEAL_OUT=envSealOut.cip
-ENV_SEAL_IN=envSealIn.cip
+EVP_SEAL_OUT=evpSealOut.cip
+EVP_SEAL_IN=evpSealIn.cip
 
 LOG_FILE=test.log
 
@@ -54,7 +54,7 @@ testAddKey() {
   local logFile=$OUT_DIR/$LOG_FILE
   
   echo -n "$title: "
-  $BIN_DIR/$EXE_TEST_ENV $mode addKey $keyFile 2> $logFile
+  $BIN_DIR/$EXE_TEST_EVP $mode addKey $keyFile 2> $logFile
   if [ $? -eq 0 ]
   then
     echo "OK"
@@ -74,7 +74,7 @@ testAddPub() {
   local logFile=$OUT_DIR/$LOG_FILE
   
   echo -n "$title: "
-  $BIN_DIR/$EXE_TEST_ENV $mode addPub $pubFile 2> $logFile
+  $BIN_DIR/$EXE_TEST_EVP $mode addPub $pubFile 2> $logFile
   if [ $? -eq 0 ]
   then
     echo "OK"
@@ -95,7 +95,7 @@ testAddKeyAndPub() {
   local logFile=$OUT_DIR/$LOG_FILE
   
   echo -n "$title: "
-  $BIN_DIR/$EXE_TEST_ENV $mode addKeyAndPub $keyFile $pubFile 2> $logFile
+  $BIN_DIR/$EXE_TEST_EVP $mode addKeyAndPub $keyFile $pubFile 2> $logFile
   if [ $? -eq 0 ]
   then
     echo "OK"
@@ -122,7 +122,7 @@ testSeal() {
   local title="Test seal $mode $clearRef (nb pub=$nbPub)"
   
   local refFile=$REF_DIR/$clearRef
-  local outSealFile=$OUT_DIR/$ENV_SEAL_OUT
+  local outSealFile=$OUT_DIR/$EVP_SEAL_OUT
   
   local keyEncFile=$OUT_DIR/keyEnc.cip
   local keyDecFile=$OUT_DIR/keyDec.bin
@@ -144,7 +144,7 @@ testSeal() {
   local dataPos=$(($ivPos + $ivLen))
   
   echo -n "$title: "
-  $BIN_DIR/$EXE_TEST_ENV $mode seal $refFile $outSealFile ${pubs[@]} 2> $logFile
+  $BIN_DIR/$EXE_TEST_EVP $mode seal $refFile $outSealFile ${pubs[@]} 2> $logFile
   if [ $? -eq 0 ]
   then
     echo "OK"
@@ -215,7 +215,7 @@ testOpen() {
   local title="Test open $mode$testKO $clearRef (nb pub=$nbPub)"
   
   local refFile=$REF_DIR/$clearRef
-  local inSealFile=$OUT_DIR/$ENV_SEAL_IN
+  local inSealFile=$OUT_DIR/$EVP_SEAL_IN
   
   local keyEncFile=$OUT_DIR/keyEnc.cip
   local keyDecFile=$OUT_DIR/keyDec.bin
@@ -258,7 +258,7 @@ testOpen() {
   echo -n "$title: "
   if [ "X$testKO" != "X KO" ]
   then
-    $BIN_DIR/$EXE_TEST_ENV $mode open $keyFile $inSealFile $decDataFile 2> $logFile
+    $BIN_DIR/$EXE_TEST_EVP $mode open $inSealFile $decDataFile $keyFile 2> $logFile
     if [ $? -eq 0 ]
     then
       echo "OK"
@@ -269,7 +269,7 @@ testOpen() {
       cat $logFile
     fi
   else
-    $BIN_DIR/$EXE_TEST_ENV $mode open $keyFile $inSealFile $decDataFile 2> $logFile
+    $BIN_DIR/$EXE_TEST_EVP $mode open $inSealFile $decDataFile $keyFile 2> $logFile
     if [ $? -ne 0 ]
     then
       echo "OK"
@@ -280,39 +280,39 @@ testOpen() {
 }
 
 # 1048847 is a prime number greater then 1024^2
-head -c1048847 /dev/random > $REF_DIR/$ENV_CLEAR_REF_1
-head -c102400 /dev/random > $REF_DIR/$ENV_CLEAR_REF_2
+head -c1048847 /dev/random > $REF_DIR/$EVP_CLEAR_REF_1
+head -c102400 /dev/random > $REF_DIR/$EVP_CLEAR_REF_2
 
 # Private key
-openssl genpkey -quiet -out $REF_DIR/$ENV_KEY_PEM_REF -outform PEM -algorithm RSA -pkeyopt rsa_keygen_bits:2048
-openssl genpkey -quiet -out $REF_DIR/$ENV_KEY_DER_REF -outform DER -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+openssl genpkey -quiet -out $REF_DIR/$EVP_KEY_PEM_REF -outform PEM -algorithm RSA -pkeyopt rsa_keygen_bits:2048
+openssl genpkey -quiet -out $REF_DIR/$EVP_KEY_DER_REF -outform DER -algorithm RSA -pkeyopt rsa_keygen_bits:2048
 
 # Public key
-openssl rsa -pubout -in $REF_DIR/$ENV_KEY_PEM_REF -out $REF_DIR/$ENV_PUB_PEM_REF 2>/dev/null
-openssl rsa -pubout -in $REF_DIR/$ENV_KEY_DER_REF -out $REF_DIR/$ENV_PUB_DER_REF -outform DER 2>/dev/null
+openssl rsa -pubout -in $REF_DIR/$EVP_KEY_PEM_REF -out $REF_DIR/$EVP_PUB_PEM_REF 2>/dev/null
+openssl rsa -pubout -in $REF_DIR/$EVP_KEY_DER_REF -out $REF_DIR/$EVP_PUB_DER_REF -outform DER 2>/dev/null
 
-testAddKey aes-256-cbc $ENV_KEY_PEM_REF
-testAddKey aes-256-cbc $ENV_KEY_DER_REF
-testAddPub aes-256-cbc $ENV_PUB_PEM_REF
-testAddPub aes-256-cbc $ENV_PUB_DER_REF
-testAddKeyAndPub aes-256-ctr $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
-testAddKeyAndPub aes-256-ctr $ENV_KEY_PEM_REF $ENV_PUB_DER_REF
+testAddKey aes-256-cbc $EVP_KEY_PEM_REF
+testAddKey aes-256-cbc $EVP_KEY_DER_REF
+testAddPub aes-256-cbc $EVP_PUB_PEM_REF
+testAddPub aes-256-cbc $EVP_PUB_DER_REF
+testAddKeyAndPub aes-256-ctr $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
+testAddKeyAndPub aes-256-ctr $EVP_KEY_PEM_REF $EVP_PUB_DER_REF
 
-testSeal aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
-testSeal aes-256-cbc $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
-testSeal aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
-testSeal aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+testSeal aes-256-cbc $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
+testSeal aes-256-cbc $EVP_CLEAR_REF_2 $EVP_KEY_DER_REF $EVP_PUB_DER_REF
+testSeal aes-256-ctr $EVP_CLEAR_REF_1 $EVP_KEY_DER_REF $EVP_PUB_DER_REF
+testSeal aes-256-ctr $EVP_CLEAR_REF_2 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
 
-testOpen aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
-testOpen aes-256-cbc $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
-testOpen aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_DER_REF
-testOpen aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF
+testOpen aes-256-cbc $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
+testOpen aes-256-cbc $EVP_CLEAR_REF_2 $EVP_KEY_DER_REF $EVP_PUB_DER_REF
+testOpen aes-256-ctr $EVP_CLEAR_REF_1 $EVP_KEY_DER_REF $EVP_PUB_DER_REF
+testOpen aes-256-ctr $EVP_CLEAR_REF_2 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
 
-testOpen aes-256-cbc KO $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_PEM_REF
-testOpen aes-256-ctr KO $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_DER_REF
+testOpen aes-256-cbc KO $EVP_CLEAR_REF_2 $EVP_KEY_DER_REF $EVP_PUB_PEM_REF
+testOpen aes-256-ctr KO $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_DER_REF
 
-testSeal aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF
-testSeal aes-256-ctr $ENV_CLEAR_REF_2 $ENV_KEY_DER_REF $ENV_PUB_DER_REF $ENV_PUB_PEM_REF
+testSeal aes-256-cbc $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF $EVP_PUB_DER_REF
+testSeal aes-256-ctr $EVP_CLEAR_REF_2 $EVP_KEY_DER_REF $EVP_PUB_DER_REF $EVP_PUB_PEM_REF
 
-testOpen aes-256-cbc $ENV_CLEAR_REF_1 $ENV_KEY_PEM_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF
-testOpen aes-256-ctr $ENV_CLEAR_REF_1 $ENV_KEY_DER_REF $ENV_PUB_PEM_REF $ENV_PUB_DER_REF
+testOpen aes-256-cbc $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF $EVP_PUB_DER_REF
+testOpen aes-256-ctr $EVP_CLEAR_REF_1 $EVP_KEY_DER_REF $EVP_PUB_PEM_REF $EVP_PUB_DER_REF

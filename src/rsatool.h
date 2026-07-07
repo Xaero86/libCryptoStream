@@ -3,7 +3,8 @@
 
 #include "securetype.h"
 
-#include <iostream>
+#include <istream>
+#include <ostream>
 #include <mutex>
 #include <openssl/evp.h>
 #include <memory>
