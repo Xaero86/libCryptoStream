@@ -335,8 +335,11 @@ oevpbuf::~oevpbuf()
 void oevpbuf::finalize()
 {
     if (!_finalized && isValid()) {
-        _finalized = true;
-        sync();
+        if (!isSeekable()) {
+            sync();
+        } else {
+            seekoff(0, std::ios_base::end, std::ios_base::out);
+        }
 
         std::unique_ptr<char[]> outBuffer(new char[evpbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
         int outProcessSize = 0;
@@ -349,6 +352,7 @@ void oevpbuf::finalize()
             resetp();
         }
         _envelope->writeFooter(_sbuf);
+        _finalized = true;
     }
 }
 

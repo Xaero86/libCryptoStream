@@ -25,11 +25,8 @@ mkdir -p $OUT_DIR
 
 EVP_CLEAR_REF_1=evpClearRef1.bin
 EVP_CLEAR_REF_2=evpClearRef2.bin
-EVP_ENC_SEEK_REF=evpEncryptSeek.bin
-EVP_DEC_SEEK_REF=evpDecryptSeek.bin
-EVP_ENCRYPT_REF=evpEncryptRef.cip
-EVP_ENCRYPT_OUT=evpEncryptOut.cip
-EVP_DECRYPT_OUT=evpDecryptOut.bin
+EVP_SEAL_SEEK_REF=evpSealSeek.bin
+EVP_OPEN_SEEK_REF=evpOpenSeek.bin
 
 EVP_KEY_PEM_REF=evpKeyRefPem.key
 EVP_KEY_DER_REF=evpKeyRefDer.key
@@ -47,6 +44,17 @@ compareFile() {
 
 compareFileDiff() {
   [[ "$(md5sum $1 | cut -f 1 -d ' ')" != "$(md5sum $2 | cut -f 1 -d ' ')" ]] && echo "OK" || echo "KO !!!"
+}
+
+write_u16_be() {
+  local v=$1
+  local s=
+
+  for shift in 8 0; do
+    printf -v s '%s\\x%02x' "$s" $(( (v >> shift) & 0xff ))
+  done
+
+  printf '%b' "$s"
 }
 
 testSeal() {
@@ -182,17 +190,19 @@ testOpen() {
   
   for pub in $@
   do
-    echo -n -e '\x01\x00' >> $inSealFile
     openssl pkeyutl -encrypt -in $keyDecFile -pubin -inkey $REF_DIR/$pub -out $keyEncFile 2>/dev/null
     if [ $? -ne 0 ]
     then
       echo "Prepare seal fail (encrypt key)"
       return
     fi
+    local keyLen=$(wc -c < $keyEncFile)
+    write_u16_be $keyLen >> $inSealFile
     cat $keyEncFile >> $inSealFile
   done
   
-  echo -n -e '\x00\x10' >> $inSealFile
+  local ivLen=$(wc -c < $ivFile)
+  write_u16_be $ivLen >> $inSealFile
   cat $ivFile >> $inSealFile
   
   openssl $mode -e -md sha256 -K $KEY -iv $IV -in $refFile -out $encDataFile
@@ -249,7 +259,7 @@ testSealSeek() {
   
   local refFile=$REF_DIR/$clearRef
   local seekSourceFile=$REF_DIR/$seekSource
-  local expectedFile=$REF_DIR/$EVP_ENC_SEEK_REF
+  local expectedFile=$REF_DIR/$EVP_SEAL_SEEK_REF
   local outSealFile=$OUT_DIR/$EVP_SEAL_OUT
   
   local keyEncFile=$OUT_DIR/keyEnc.cip
@@ -339,7 +349,7 @@ testOpenSeek() {
   local title="Test openSeek$type $mode $clearRef (nb pub=$nbPub)"
   
   local refFile=$REF_DIR/$clearRef
-  local expectedFile=$REF_DIR/$EVP_DEC_SEEK_REF
+  local expectedFile=$REF_DIR/$EVP_OPEN_SEEK_REF
   local inSealFile=$OUT_DIR/$EVP_SEAL_IN
   
   local keyEncFile=$OUT_DIR/keyEnc.cip
@@ -359,17 +369,19 @@ testOpenSeek() {
   
   for pub in $@
   do
-    echo -n -e '\x01\x00' >> $inSealFile
     openssl pkeyutl -encrypt -in $keyDecFile -pubin -inkey $REF_DIR/$pub -out $keyEncFile 2>/dev/null
     if [ $? -ne 0 ]
     then
       echo "Prepare seal fail (encrypt key)"
       return
     fi
+    local keyLen=$(wc -c < $keyEncFile)
+    write_u16_be $keyLen >> $inSealFile
     cat $keyEncFile >> $inSealFile
   done
   
-  echo -n -e '\x00\x10' >> $inSealFile
+  local ivLen=$(wc -c < $ivFile)
+  write_u16_be $ivLen >> $inSealFile
   cat $ivFile >> $inSealFile
   
   openssl $mode -e -md sha256 -K $KEY -iv $IV -in $refFile -out $encDataFile
@@ -413,16 +425,16 @@ SEEK_CUR_LEN=30
 SEEK_END_POS=-4000
 SEEK_END_LEN=347
 
-cp $REF_DIR/$EVP_CLEAR_REF_1 $REF_DIR/$EVP_ENC_SEEK_REF
+cp $REF_DIR/$EVP_CLEAR_REF_1 $REF_DIR/$EVP_SEAL_SEEK_REF
 
 SEEK_FILE_LEN=$(wc -c < $REF_DIR/$EVP_CLEAR_REF_1)
-dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_DEB_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$SEEK_DEB_POS count=$SEEK_DEB_LEN of=$REF_DIR/$EVP_ENC_SEEK_REF 2>/dev/null
-dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_CUR_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$(($SEEK_DEB_POS + $SEEK_DEB_LEN + $SEEK_CUR_POS)) count=$SEEK_CUR_LEN of=$REF_DIR/$EVP_ENC_SEEK_REF 2>/dev/null
-dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_END_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$(($SEEK_FILE_LEN + $SEEK_END_POS)) count=$SEEK_END_LEN of=$REF_DIR/$EVP_ENC_SEEK_REF 2>/dev/null
+dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_DEB_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$SEEK_DEB_POS count=$SEEK_DEB_LEN of=$REF_DIR/$EVP_SEAL_SEEK_REF 2>/dev/null
+dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_CUR_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$(($SEEK_DEB_POS + $SEEK_DEB_LEN + $SEEK_CUR_POS)) count=$SEEK_CUR_LEN of=$REF_DIR/$EVP_SEAL_SEEK_REF 2>/dev/null
+dd if=$REF_DIR/$EVP_CLEAR_REF_2 bs=1 count=$SEEK_END_LEN 2>/dev/null | dd conv=notrunc bs=1 seek=$(($SEEK_FILE_LEN + $SEEK_END_POS)) count=$SEEK_END_LEN of=$REF_DIR/$EVP_SEAL_SEEK_REF 2>/dev/null
 
-dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_DEB_LEN skip=$SEEK_DEB_POS 2>/dev/null >$REF_DIR/$EVP_DEC_SEEK_REF
-dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_CUR_LEN skip=$(($SEEK_DEB_POS + $SEEK_DEB_LEN + $SEEK_CUR_POS)) 2>/dev/null >>$REF_DIR/$EVP_DEC_SEEK_REF
-dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_END_LEN skip=$(($SEEK_FILE_LEN + $SEEK_END_POS)) 2>/dev/null >>$REF_DIR/$EVP_DEC_SEEK_REF
+dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_DEB_LEN skip=$SEEK_DEB_POS 2>/dev/null >$REF_DIR/$EVP_OPEN_SEEK_REF
+dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_CUR_LEN skip=$(($SEEK_DEB_POS + $SEEK_DEB_LEN + $SEEK_CUR_POS)) 2>/dev/null >>$REF_DIR/$EVP_OPEN_SEEK_REF
+dd if=$REF_DIR/$EVP_CLEAR_REF_1 bs=1 count=$SEEK_END_LEN skip=$(($SEEK_FILE_LEN + $SEEK_END_POS)) 2>/dev/null >>$REF_DIR/$EVP_OPEN_SEEK_REF
 
 testSeal 1 aes-256-cbc $EVP_CLEAR_REF_1 $EVP_KEY_PEM_REF $EVP_PUB_PEM_REF
 testSeal 2 aes-256-cbc $EVP_CLEAR_REF_2 $EVP_KEY_DER_REF $EVP_PUB_DER_REF

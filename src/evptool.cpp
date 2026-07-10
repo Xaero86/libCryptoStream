@@ -101,7 +101,6 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
     if (!uCtx) {
         return false;
     }
-
     bool found = false;
     for (const auto& key : _vKey) {
         for (int i = 0; i < _envelope->nbKeys(); i++) {
@@ -125,13 +124,13 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
     int outProcessSize = 0;
     std::size_t totalReadSize = 0;
     std::size_t nbRead = 0;
-
+ 
     do {
         in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         nbRead = in.gcount();
         if (_envelope->footerPos() > 0) {
-            if (totalReadSize + nbRead > _envelope->footerPos()) {
-                nbRead = (std::size_t) _envelope->footerPos() - totalReadSize;
+            if (totalReadSize + nbRead > _envelope->footerPos() - _envelope->dataPos()) {
+                nbRead = (std::size_t) (_envelope->footerPos() - _envelope->dataPos()) - totalReadSize;
             }
         }
         if (nbRead > 0) {

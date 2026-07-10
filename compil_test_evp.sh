@@ -196,6 +196,17 @@ testSeal() {
   fi
 }
 
+write_u16_be() {
+  local v=$1
+  local s=
+
+  for shift in 8 0; do
+    printf -v s '%s\\x%02x' "$s" $(( (v >> shift) & 0xff ))
+  done
+
+  printf '%b' "$s"
+}
+
 testOpen() {
   rm -f $OUT_DIR/*
   
@@ -234,17 +245,19 @@ testOpen() {
   
   for pub in $@
   do
-    echo -n -e '\x01\x00' >> $inSealFile
     openssl pkeyutl -encrypt -in $keyDecFile -pubin -inkey $REF_DIR/$pub -out $keyEncFile 2>/dev/null
     if [ $? -ne 0 ]
     then
       echo "Prepare seal fail (encrypt key)"
       return
     fi
+    local keyLen=$(wc -c < $keyEncFile)
+    write_u16_be $keyLen >> $inSealFile
     cat $keyEncFile >> $inSealFile
   done
   
-  echo -n -e '\x00\x10' >> $inSealFile
+  local ivLen=$(wc -c < $ivFile)
+  write_u16_be $ivLen >> $inSealFile
   cat $ivFile >> $inSealFile
   
   openssl $mode -e -md sha256 -K $KEY -iv $IV -in $refFile -out $encDataFile
