@@ -48,8 +48,8 @@ public:
     
     ievpbuf(const ievpbuf&) = delete;
     ievpbuf& operator=(const ievpbuf&) = delete;
-    
-    bool isValid() const override               { return (bool) _uCtxDec; }
+
+    bool isValid() const override       { return _isValid(); }
     
 protected:
     evpbuf::int_type underflow() override;
@@ -62,6 +62,7 @@ private:
     int readNextData();
     void resetg(int size = 0);
     void init(const EVP_CIPHER* cipherType, const std::vector<std::unique_ptr<EVP_PKEY, decltype(&::EVP_PKEY_free)>> &vKey);
+    bool _isValid() const               { return (bool) _uCtxDec; }
 };
 
 class oevpbuf: public evpbuf
@@ -74,12 +75,12 @@ public:
     
     oevpbuf(const oevpbuf&) = delete;
     oevpbuf& operator=(const oevpbuf&) = delete;
-    
-    bool isValid() const override               { return (bool) _uCtxEnc; }
+
+    bool isValid() const override       { return _isValid(); }
     void finalize();
     
 protected:
-    int sync() override;
+    int sync() override                 { return _sync();}
     evpbuf::int_type overflow(evpbuf::int_type ch = std::char_traits<char>::eof()) override;
     evpbuf::pos_type seekoff(evpbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which) override;
 
@@ -90,6 +91,9 @@ private:
     
     void resetp(int offset = 0);
     void init(const EVP_CIPHER* cipherType, const std::vector<std::unique_ptr<EVP_PKEY, decltype(&::EVP_PKEY_free)>> &vKey);
+    bool _isValid() const               { return (bool) _uCtxEnc; }
+    int _sync();
+    evpbuf::pos_type _seekoff(evpbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which);
 };
 
 class ievpstream: public std::istream

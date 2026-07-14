@@ -113,7 +113,7 @@ bool iaesbuf::readIv(const EVP_CIPHER* cipherType)
 
 aesbuf::int_type iaesbuf::underflow()
 {
-    if (!isValid()) { throw std::exception(); }
+    if (!_isValid()) { throw std::exception(); }
     if (gptr() == egptr()) {
         if (readNextData() < 0) {
             resetg();
@@ -130,7 +130,7 @@ aesbuf::int_type iaesbuf::underflow()
 
 aesbuf::pos_type iaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
-    if (!isValid()) { throw std::exception(); }
+    if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::in)) {
         return pos_type(off_type(-1));
     }
@@ -304,9 +304,9 @@ oaesbuf::~oaesbuf()
 
 void oaesbuf::finalize()
 {
-    if (!_finalized && isValid()) {
+    if (!_finalized && _isValid()) {
         _finalized = true;
-        sync();
+        _sync();
 
         std::unique_ptr<char[]> outBuffer(new char[aesbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
         int outProcessSize = 0;
@@ -321,9 +321,9 @@ void oaesbuf::finalize()
     }
 }
 
-int oaesbuf::sync()
+int oaesbuf::_sync()
 {
-    if (!isValid()) { return -1; }
+    if (!_isValid()) { return -1; }
     std::unique_ptr<char[]> outBuffer(new char[aesbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
     int outProcessSize = 0;
     
@@ -343,7 +343,7 @@ int oaesbuf::sync()
 
 aesbuf::int_type oaesbuf::overflow(aesbuf::int_type ch)
 {
-    if (sync() < 0) {
+    if (_sync() < 0) {
         resetp();
         throw std::exception();
     }
@@ -358,11 +358,11 @@ aesbuf::int_type oaesbuf::overflow(aesbuf::int_type ch)
 
 aesbuf::pos_type oaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
-    if (!isValid()) { throw std::exception(); }
+    if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::out)) {
         return pos_type(off_type(-1));
     }
-    if (sync() < 0) {
+    if (_sync() < 0) {
         throw std::exception();
     }
     pos_type absPos;

@@ -50,8 +50,8 @@ public:
     
     iaesbuf(const iaesbuf&) = delete;
     iaesbuf& operator=(const iaesbuf&) = delete;
-    
-    bool isValid() const override               { return (bool) _uCtxDec; }
+
+    bool isValid() const override       { return _isValid(); }
     
 protected:
     aesbuf::int_type underflow() override;
@@ -64,6 +64,7 @@ private:
     bool readIv(const EVP_CIPHER* cipherType);
     int readNextData();
     void resetg(int size = 0);
+    bool _isValid() const               { return (bool) _uCtxDec; }
 };
 
 class oaesbuf: public aesbuf
@@ -78,11 +79,11 @@ public:
     oaesbuf(const oaesbuf&) = delete;
     oaesbuf& operator=(const oaesbuf&) = delete;
     
-    bool isValid() const override               { return (bool) _uCtxEnc; }
+    bool isValid() const override       { return _isValid(); }
     void finalize();
     
 protected:
-    int sync() override;
+    int sync() override                 { return _sync();}
     aesbuf::int_type overflow(aesbuf::int_type ch = std::char_traits<char>::eof()) override;
     aesbuf::pos_type seekoff(aesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which) override;
 
@@ -93,6 +94,8 @@ private:
     
     bool createIv(const EVP_CIPHER* cipherType);
     void resetp(int offset = 0);
+    bool _isValid() const               { return (bool) _uCtxEnc; }
+    int _sync();
 };
 
 class iaesstream: public std::istream

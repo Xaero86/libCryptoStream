@@ -129,7 +129,7 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
         in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         nbRead = in.gcount();
         if (_envelope->footerPos() > 0) {
-            if (totalReadSize + nbRead > _envelope->footerPos() - _envelope->dataPos()) {
+            if (totalReadSize + nbRead > (std::size_t) (_envelope->footerPos() - _envelope->dataPos())) {
                 nbRead = (std::size_t) (_envelope->footerPos() - _envelope->dataPos()) - totalReadSize;
             }
         }

@@ -119,7 +119,7 @@ void ievpbuf::init(const EVP_CIPHER* cipherType, const std::vector<std::unique_p
 
 evpbuf::int_type ievpbuf::underflow()
 {
-    if (!isValid()) { throw std::exception(); }
+    if (!_isValid()) { throw std::exception(); }
     if (gptr() == egptr()) {
         if (readNextData() < 0) {
             resetg();
@@ -136,7 +136,7 @@ evpbuf::int_type ievpbuf::underflow()
 
 evpbuf::pos_type ievpbuf::seekoff(evpbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
-    if (!isValid()) { throw std::exception(); }
+    if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::in)) {
         return pos_type(off_type(-1));
     }
@@ -334,11 +334,11 @@ oevpbuf::~oevpbuf()
 
 void oevpbuf::finalize()
 {
-    if (!_finalized && isValid()) {
+    if (!_finalized && _isValid()) {
         if (!isSeekable()) {
-            sync();
+            _sync();
         } else {
-            seekoff(0, std::ios_base::end, std::ios_base::out);
+            _seekoff(0, std::ios_base::end, std::ios_base::out);
         }
 
         std::unique_ptr<char[]> outBuffer(new char[evpbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
@@ -356,9 +356,9 @@ void oevpbuf::finalize()
     }
 }
 
-int oevpbuf::sync()
+int oevpbuf::_sync()
 {
-    if (!isValid()) { return -1; }
+    if (!_isValid()) { return -1; }
     std::unique_ptr<char[]> outBuffer(new char[evpbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
     int outProcessSize = 0;
     
@@ -378,7 +378,7 @@ int oevpbuf::sync()
 
 evpbuf::int_type oevpbuf::overflow(evpbuf::int_type ch)
 {
-    if (sync() < 0) {
+    if (_sync() < 0) {
         resetp();
         throw std::exception();
     }
@@ -393,11 +393,16 @@ evpbuf::int_type oevpbuf::overflow(evpbuf::int_type ch)
 
 evpbuf::pos_type oevpbuf::seekoff(evpbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
-    if (!isValid()) { throw std::exception(); }
+    return _seekoff(off, dir, which);
+}
+
+evpbuf::pos_type oevpbuf::_seekoff(evpbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+{
+    if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::out)) {
         return pos_type(off_type(-1));
     }
-    if (sync() < 0) {
+    if (_sync() < 0) {
         throw std::exception();
     }
     pos_type absPos;

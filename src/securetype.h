@@ -172,10 +172,10 @@ struct secured_buffer final
         return setCurrentSize(_currentSize + incSize);
     }
     bool appendData(const T *data, std::size_t size) noexcept {
-        if ((_data == nullptr) || (size + _currentSize > _maxSize)) {
+        if ((_data == nullptr) || (size == 0) || (size > _maxSize - _currentSize)) {
             return false;
         }
-        memcpy(&_data[_currentSize], data, size);
+        memcpy(_data + _currentSize, data, size);
         _currentSize += size;
         return true;
     }

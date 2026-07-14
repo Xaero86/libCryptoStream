@@ -44,7 +44,7 @@ bool SimpleEnvelope::writeHeader(std::streambuf *out)
 {
     std::streamsize nbWrite;
     uint16_t lenBE;
-    uint8_t nbK = nbKeys();
+    uint8_t nbK = (uint8_t) nbKeys();
     
     nbWrite = out->sputn((const char*) &nbK, sizeof(nbK));
     if (nbWrite != sizeof(nbK)) { return false; }
@@ -66,7 +66,7 @@ bool SimpleEnvelope::writeHeader(std::streambuf *out)
     return true;
 }
 
-bool SimpleEnvelope::writeFooter(std::streambuf *out)
+bool SimpleEnvelope::writeFooter(std::streambuf *)
 {
     return true;
 }
