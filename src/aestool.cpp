@@ -1,10 +1,101 @@
 #include "aestool.h"
+#include "aestoolimpl.h"
+
+#include "openssluniqueptr.h"
 
 #include <memory>
 #include <openssl/rand.h>
 
-AesTool::AesTool(const EVP_CIPHER* cipherType)
-    : _cipherType(cipherType), _key()
+AesTool::AesTool(const EVP_CIPHER* cipherType) noexcept
+    : _impl(std::make_unique<AesToolImpl>(cipherType))
+{}
+
+AesTool::~AesTool() = default;
+
+void AesTool::setPassword(const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter) noexcept
+{
+    _impl->setPassword(password, salt, saltlen, iter);
+}
+
+void AesTool::setKey(const secured_buffer<unsigned char> &key) noexcept
+{
+    _impl->setKey(key);
+}
+
+void AesTool::reset() noexcept
+{
+    _impl->reset();
+}
+
+bool AesTool::isValid() const noexcept
+{
+    return _impl->isValid();
+}
+
+bool AesTool::isConfigured() const noexcept
+{
+    return _impl->isConfigured();
+}
+
+int AesTool::requiredKeyLen() const noexcept
+{
+    return _impl->requiredKeyLen();
+}
+
+int AesTool::requiredIvLen() const noexcept
+{
+    return _impl->requiredIvLen();
+}
+
+int AesTool::requiredTagLen() const noexcept
+{
+    return _impl->requiredTagLen();
+}
+
+bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen) const noexcept
+{
+    return _impl->decrypt(out, in, iv, ivLen, tag, tagLen);
+}
+
+bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen) const noexcept
+{
+    return _impl->decrypt(out, in, iv, ivLen);
+}
+
+bool AesTool::decrypt(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->decrypt(out, in);
+}
+
+bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen, unsigned char *tag, int tagLen) const noexcept
+{
+    return _impl->encrypt(out, in, iv, ivLen, tag, tagLen);
+}
+
+bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen) const noexcept
+{
+    return _impl->encrypt(out, in, iv, ivLen);
+}
+
+bool AesTool::encrypt(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->encrypt(out, in);
+}
+
+int AesTool::AdvisableSaltLen() noexcept
+{
+    return AesToolImpl::AdvisableSaltLen();
+}
+
+bool AesTool::GenerateSalt(unsigned char *salt, int saltlen) noexcept
+{
+    return AesToolImpl::GenerateSalt(salt, saltlen);
+}
+
+static constexpr std::size_t CIPHER_PROCESS_BLOCK_SIZE = 4096;
+
+AesTool::AesToolImpl::AesToolImpl(const EVP_CIPHER* cipherType) noexcept
+    : _cipherType(cipherType), _key(), _inBuffer(), _outBuffer()
 {
     if (EVP_CIPHER_get_flags(_cipherType) & EVP_CIPH_FLAG_AEAD_CIPHER) {
         // GCM only
@@ -12,13 +103,23 @@ AesTool::AesTool(const EVP_CIPHER* cipherType)
             _cipherType = nullptr;
         }
     }
+    try {
+        _inBuffer.reset(CIPHER_PROCESS_BLOCK_SIZE);
+        _outBuffer.reset(CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH);
+    } catch (std::bad_alloc const&) {
+        _cipherType = nullptr;
+    }
 }
 
-void AesTool::setPassword(const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+void AesTool::AesToolImpl::setPassword(const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter) noexcept
 {
     if (!isValid()) { return; }
     
-    std::lock_guard<std::mutex> guard(_mutex);
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return;
+    }
 
     _key.reset();
     if (!password || (saltlen < 1) || (iter < 1)) {
@@ -37,14 +138,18 @@ void AesTool::setPassword(const secured_buffer<char> &password, const unsigned c
     _key.setCurrentSize(keyLen);
 }
 
-void AesTool::setKey(const secured_buffer<unsigned char> &key)
+void AesTool::AesToolImpl::setKey(const secured_buffer<unsigned char> &key) noexcept
 {
     if (!isValid()) { return; }
     
-    std::lock_guard<std::mutex> guard(_mutex);
-
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return;
+    }
+    
     _key.reset();
-    if (key.currentSize() != requiredKeyLen()) {
+    if ((int) key.currentSize() != requiredKeyLen()) {
         return;
     }
     
@@ -52,25 +157,29 @@ void AesTool::setKey(const secured_buffer<unsigned char> &key)
     _key.appendData(key.get(), key.currentSize());
 }
 
-void AesTool::reset()
+void AesTool::AesToolImpl::reset() noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return;
+    }
     _key.reset();
 }
 
-int AesTool::requiredKeyLen() const
+int AesTool::AesToolImpl::requiredKeyLen() const noexcept
 {
     if (!isValid()) { return -1; }
     return EVP_CIPHER_get_key_length(_cipherType);
 }
 
-int AesTool::requiredIvLen() const
+int AesTool::AesToolImpl::requiredIvLen() const noexcept
 {
     if (!isValid()) { return -1; }
     return EVP_CIPHER_get_iv_length(_cipherType);
 }
 
-int AesTool::requiredTagLen() const
+int AesTool::AesToolImpl::requiredTagLen() const noexcept
 {
     if (!isValid()) { return -1; }
     if (_cipherType == EVP_aes_256_gcm()) {
@@ -79,24 +188,35 @@ int AesTool::requiredTagLen() const
     return 0;
 }
 
-#define CIPHER_PROCESS_BLOCK_SIZE          1024
-
-bool AesTool::decryptInternal(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen, bool ivTagInStream) const
+bool AesTool::AesToolImpl::decryptInternal(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen, bool ivTagInStream) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
 
     if (!isConfigured()) { return false; }
     
-    std::unique_ptr<unsigned char[]> localIv(new unsigned char[ivLen]);
-    std::unique_ptr<unsigned char[]> localTag(new unsigned char[tagLen]);
+    std::unique_ptr<unsigned char[]> localIv;
+    std::unique_ptr<unsigned char[]> localTag;
+    try {
+        localIv.reset(new unsigned char[ivLen]);
+        localTag.reset(new unsigned char[tagLen]);
+    } catch (std::bad_alloc const&) {
+        return false;
+    }
     if (ivTagInStream) {
         in.read((char*) localIv.get(), ivLen);
+        if (in.gcount() != ivLen) {
+            return false;
+        }
     } else {
         memcpy(localIv.get(), iv, ivLen);
         memcpy(localTag.get(), tag, tagLen);
     }
     
-    std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)> uCtx(EVP_CIPHER_CTX_new(), &::EVP_CIPHER_CTX_free);
+    EvpCipherCtxPtr uCtx(EVP_CIPHER_CTX_new());
     if (!uCtx) {
         return false;
     }
@@ -116,8 +236,6 @@ bool AesTool::decryptInternal(std::ostream &out, std::istream &in, const unsigne
     if (EVP_DecryptInit_ex(uCtx.get(), nullptr, nullptr, (unsigned char*) _key.get(), localIv.get()) <= 0) {
         return false;
     }
-    std::unique_ptr<unsigned char[]> inBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE]);
-    std::unique_ptr<unsigned char[]> outBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH]);
     int outProcessSize = 0;
 
     if (ivTagInStream && (tagLen > 0)) {
@@ -128,32 +246,32 @@ bool AesTool::decryptInternal(std::ostream &out, std::istream &in, const unsigne
     }
     
     do {
-        in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
+        in.read((char*) _inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         if (ivTagInStream && (tagLen > 0)) {
             if (in.gcount() > tagLen) {
-                if (EVP_DecryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, localTag.get(), tagLen) <= 0) {
+                if (EVP_DecryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, localTag.get(), tagLen) <= 0) {
                     return false;
                 }
-                out.write((const char*) outBuffer.get(), outProcessSize);
-                if (EVP_DecryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, inBuffer.get(), (int) in.gcount() - tagLen) <= 0) {
+                out.write((const char*) _outBuffer.get(), outProcessSize);
+                if (EVP_DecryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, _inBuffer.get(), (int) in.gcount() - tagLen) <= 0) {
                     return false;
                 }
-                out.write((const char*) outBuffer.get(), outProcessSize);
-                memcpy(localTag.get(), &inBuffer[in.gcount() - tagLen], tagLen);
+                out.write((const char*) _outBuffer.get(), outProcessSize);
+                memcpy(localTag.get(), &_inBuffer[in.gcount() - tagLen], tagLen);
             } else {
-                if (EVP_DecryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, localTag.get(), (int) in.gcount()) <= 0) {
+                if (EVP_DecryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, localTag.get(), (int) in.gcount()) <= 0) {
                     return false;
                 }
-                out.write((const char*) outBuffer.get(), outProcessSize);
+                out.write((const char*) _outBuffer.get(), outProcessSize);
                 memmove(localTag.get(), &localTag[in.gcount()], tagLen - in.gcount());
-                memcpy(&localTag[tagLen - in.gcount()], inBuffer.get(), in.gcount());
+                memcpy(&localTag[tagLen - in.gcount()], _inBuffer.get(), in.gcount());
             }
         } else {
             if (in.gcount() > 0) {
-                if (EVP_DecryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, inBuffer.get(), (int) in.gcount()) <= 0) {
+                if (EVP_DecryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, _inBuffer.get(), (int) in.gcount()) <= 0) {
                     return false;
                 }
-                out.write((const char*) outBuffer.get(), outProcessSize);
+                out.write((const char*) _outBuffer.get(), outProcessSize);
             }
         }
     } while (in.gcount() == CIPHER_PROCESS_BLOCK_SIZE);
@@ -163,20 +281,20 @@ bool AesTool::decryptInternal(std::ostream &out, std::istream &in, const unsigne
             return false;
         }
     }
-    if (EVP_DecryptFinal_ex(uCtx.get(), outBuffer.get(), &outProcessSize) <= 0) {
+    if (EVP_DecryptFinal_ex(uCtx.get(), _outBuffer.get(), &outProcessSize) <= 0) {
         return false;
     }
-    out.write((const char*) outBuffer.get(), outProcessSize);
+    out.write((const char*) _outBuffer.get(), outProcessSize);
 
     return true;
 }
 
-bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen) const
+bool AesTool::AesToolImpl::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen, const unsigned char *tag, int tagLen) const noexcept
 {
     return decryptInternal(out, in, iv, ivLen, tag, tagLen, false);
 }
 
-bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen) const
+bool AesTool::AesToolImpl::decrypt(std::ostream &out, std::istream &in, const unsigned char *iv, int ivLen) const noexcept
 {
     if (_cipherType == EVP_aes_256_gcm()) {
         return false;
@@ -184,29 +302,33 @@ bool AesTool::decrypt(std::ostream &out, std::istream &in, const unsigned char *
     return decryptInternal(out, in, iv, ivLen, nullptr, 0, false);
 }
 
-bool AesTool::decrypt(std::ostream &out, std::istream &in) const
+bool AesTool::AesToolImpl::decrypt(std::ostream &out, std::istream &in) const noexcept
 {
     int ivLen = requiredIvLen();
     int tagLen = requiredTagLen();
     return decryptInternal(out, in, nullptr, ivLen, nullptr, tagLen, true);
 }
 
-bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen, unsigned char *tag, int tagLen, bool ivTagInStream) const
+bool AesTool::AesToolImpl::encryptInternal(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen, unsigned char *tag, int tagLen, bool ivTagInStream) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
 
     if (!isConfigured()) { return false; }
     
     if ((RAND_status() != 1) && (RAND_poll() != 1)) {
         return false;
     }
-    if (RAND_bytes(iv, ivLen) != 1) {
+    if (RAND_priv_bytes(iv, ivLen) != 1) {
         return false;
     }
     if (ivTagInStream) {
         out.write((const char*) iv, ivLen);
     }
-    std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)> uCtx(EVP_CIPHER_CTX_new(), &::EVP_CIPHER_CTX_free);
+    EvpCipherCtxPtr uCtx(EVP_CIPHER_CTX_new());
     if (!uCtx) {
         return false;
     }
@@ -226,24 +348,22 @@ bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char
     if (EVP_EncryptInit_ex(uCtx.get(), nullptr, nullptr, (unsigned char*) _key.get(), iv) <= 0) {
         return false;
     }
-    std::unique_ptr<unsigned char[]> inBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE]);
-    std::unique_ptr<unsigned char[]> outBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH]);
     int outProcessSize = 0;
 
     do {
-        in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
+        in.read((char*) _inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         if (in.gcount() > 0) {
-            if (EVP_EncryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, inBuffer.get(), (int) in.gcount()) <= 0) {
+            if (EVP_EncryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, _inBuffer.get(), (int) in.gcount()) <= 0) {
                 return false;
             }
-            out.write((const char*) outBuffer.get(), outProcessSize);
+            out.write((const char*) _outBuffer.get(), outProcessSize);
             if (out.bad()) {
                 return false;
             }
         }
     } while (in.gcount() == CIPHER_PROCESS_BLOCK_SIZE);
 
-    if (EVP_EncryptFinal_ex(uCtx.get(), outBuffer.get(), &outProcessSize) <= 0) {
+    if (EVP_EncryptFinal_ex(uCtx.get(), _outBuffer.get(), &outProcessSize) <= 0) {
         return false;
     }
     if (_cipherType == EVP_aes_256_gcm()) {
@@ -254,7 +374,7 @@ bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char
             out.write((const char*) tag, tagLen);
         }
     }
-    out.write((const char*) outBuffer.get(), outProcessSize);
+    out.write((const char*) _outBuffer.get(), outProcessSize);
     if (out.bad()) {
         return false;
     }
@@ -262,12 +382,12 @@ bool AesTool::encryptInternal(std::ostream &out, std::istream &in, unsigned char
     return true;
 }
 
-bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen, unsigned char *tag, int tagLen) const
+bool AesTool::AesToolImpl::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen, unsigned char *tag, int tagLen) const noexcept
 {
     return encryptInternal(out, in, iv, ivLen, tag, tagLen, false);
 }
 
-bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen) const
+bool AesTool::AesToolImpl::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, int ivLen) const noexcept
 {
     if (_cipherType == EVP_aes_256_gcm()) {
         return false;
@@ -275,25 +395,31 @@ bool AesTool::encrypt(std::ostream &out, std::istream &in, unsigned char *iv, in
     return encryptInternal(out, in, iv, ivLen, nullptr, 0, false);
 }
 
-bool AesTool::encrypt(std::ostream &out, std::istream &in) const
+bool AesTool::AesToolImpl::encrypt(std::ostream &out, std::istream &in) const noexcept
 {
     int ivLen = requiredIvLen();
     if (ivLen < 0) {
         return false;
     }
-    std::unique_ptr<unsigned char[]> iv(new unsigned char[ivLen]);
     int tagLen = requiredTagLen();
     if (tagLen < 0) {
         return false;
     }
-    std::unique_ptr<unsigned char[]> tag(new unsigned char[tagLen]);
+    std::unique_ptr<unsigned char[]> iv;
+    std::unique_ptr<unsigned char[]> tag;
+    try {
+        iv.reset(new unsigned char[ivLen]);
+        tag.reset(new unsigned char[tagLen]);
+    } catch (std::bad_alloc const&) {
+        return false;
+    }
     return encryptInternal(out, in, iv.get(), ivLen, tag.get(), tagLen, true);
 }
 
-bool AesTool::GenerateSalt(unsigned char *salt, int saltlen)
+bool AesTool::AesToolImpl::GenerateSalt(unsigned char *salt, int saltlen) noexcept
 {
     if ((RAND_status() != 1) && (RAND_poll() != 1)) {
         return false;
     }
-    return (RAND_bytes(salt, saltlen) != 1);
+    return (RAND_priv_bytes(salt, saltlen) != 1);
 }

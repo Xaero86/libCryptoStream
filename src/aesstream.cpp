@@ -1,15 +1,108 @@
 #include "aesstream.h"
+#include "aesstreamimpl.h"
 
+#include <openssl/aes.h>
 #include <openssl/rand.h>
+
+iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
+    : _impl(std::make_unique<iaesbufimpl>(sbuf, this, cipherType, password, salt, saltlen, iter, iv, ivLen))
+{}
+
+iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
+    : _impl(std::make_unique<iaesbufimpl>(sbuf, this, cipherType, key, iv, ivLen))
+{}
+
+iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : _impl(std::make_unique<iaesbufimpl>(sbuf, this, cipherType, password, salt, saltlen, iter))
+{}
+
+iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : _impl(std::make_unique<iaesbufimpl>(sbuf, this, cipherType, key))
+{}
+
+iaesbuf::~iaesbuf() = default;
+
+bool iaesbuf::isValid() const
+{
+    return _impl->isValid();
+}
+
+bool iaesbuf::isSeekable() const
+{
+    return _impl->isSeekable();
+}
+
+iaesbuf::int_type iaesbuf::underflow()
+{
+    return _impl->underflow();
+}
+
+iaesbuf::pos_type iaesbuf::seekoff(iaesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+{
+    return _impl->seekoff(off, dir, which);
+}
+
+iaesbuf::pos_type iaesbuf::seekpos(iaesbuf::pos_type sp, std::ios_base::openmode which)
+{
+    return seekoff(sp - pos_type(off_type(0)), std::ios_base::beg, which);
+}
+
+oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
+    : _impl(std::make_unique<oaesbufimpl>(sbuf, this, cipherType, password, salt, saltlen, iter, iv, ivLen))
+{}
+
+oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
+    : _impl(std::make_unique<oaesbufimpl>(sbuf, this, cipherType, key, iv, ivLen))
+{}
+
+oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : _impl(std::make_unique<oaesbufimpl>(sbuf, this, cipherType, password, salt, saltlen, iter))
+{}
+
+oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : _impl(std::make_unique<oaesbufimpl>(sbuf, this, cipherType, key))
+{}
+
+oaesbuf::~oaesbuf() = default;
+
+bool oaesbuf::isValid() const
+{
+    return _impl->isValid();
+}
+
+bool oaesbuf::isSeekable() const
+{
+    return _impl->isSeekable();
+}
+
+void oaesbuf::finalize()
+{
+    _impl->finalize();
+}
+
+int oaesbuf::sync()
+{
+    return _impl->sync();
+}
+
+oaesbuf::int_type oaesbuf::overflow(oaesbuf::int_type ch)
+{
+    return _impl->overflow(ch);
+}
+
+oaesbuf::pos_type oaesbuf::seekoff(oaesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+{
+    return _impl->seekoff(off, dir, which);
+}
+
+oaesbuf::pos_type oaesbuf::seekpos(oaesbuf::pos_type sp, std::ios_base::openmode which)
+{
+    return seekoff(sp - pos_type(off_type(0)), std::ios_base::beg, which);
+}
 
 aesbuf::aesbuf(std::streambuf* sbuf, bool seekable)
     : _sbuf(sbuf), _iv(), _isSeekable(seekable), _finalized(false), _offsetInput(0)
 {}
-
-aesbuf::pos_type aesbuf::seekpos(aesbuf::pos_type sp, std::ios_base::openmode which)
-{
-    return seekoff(sp - pos_type(off_type(0)), std::ios_base::beg, which);
-}
 
 bool aesbuf::derivePassword(const EVP_CIPHER* cipherType, secured_buffer<unsigned char> &key, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
 {
@@ -30,8 +123,8 @@ bool aesbuf::derivePassword(const EVP_CIPHER* cipherType, secured_buffer<unsigne
 
 /***********************************************/
 // iaesbuf
-iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxDec(nullptr, &::EVP_CIPHER_CTX_free)
+iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     secured_buffer<unsigned char> key;
@@ -48,8 +141,8 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxDec(nullptr, &::EVP_CIPHER_CTX_free)
+iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     if (key.currentSize() != EVP_CIPHER_get_key_length(cipherType)) { return; }
@@ -65,8 +158,8 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxDec(nullptr, &::EVP_CIPHER_CTX_free)
+iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     secured_buffer<unsigned char> key;
@@ -81,8 +174,8 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxDec(nullptr, &::EVP_CIPHER_CTX_free)
+iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     if (key.currentSize() != EVP_CIPHER_get_key_length(cipherType)) { return; }
@@ -96,7 +189,7 @@ iaesbuf::iaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-bool iaesbuf::readIv(const EVP_CIPHER* cipherType)
+bool iaesbuf::iaesbufimpl::readIv(const EVP_CIPHER* cipherType)
 {
     int ivLen = EVP_CIPHER_get_iv_length(cipherType);
     _iv.reset(ivLen);
@@ -111,31 +204,31 @@ bool iaesbuf::readIv(const EVP_CIPHER* cipherType)
     }
 }
 
-aesbuf::int_type iaesbuf::underflow()
+iaesbuf::int_type iaesbuf::iaesbufimpl::underflow()
 {
     if (!_isValid()) { throw std::exception(); }
-    if (gptr() == egptr()) {
+    if (_aesbuf->gptr() == _aesbuf->egptr()) {
         if (readNextData() < 0) {
             resetg();
             throw std::exception();
         }
     }
     
-    if ((gptr() == nullptr) || (gptr() >= egptr())) {
+    if ((_aesbuf->gptr() == nullptr) || (_aesbuf->gptr() >= _aesbuf->egptr())) {
         return std::char_traits<char>::eof();
     } else {
-        return std::char_traits<char>::to_int_type(*gptr());
+        return std::char_traits<char>::to_int_type(*_aesbuf->gptr());
     }
 }
 
-aesbuf::pos_type iaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+iaesbuf::pos_type iaesbuf::iaesbufimpl::seekoff(iaesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
     if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::in)) {
         return pos_type(off_type(-1));
     }
     if (dir == std::ios_base::cur) {
-        _sbuf->pubseekoff(gptr() - egptr(), dir, std::ios_base::in);
+        _sbuf->pubseekoff(_aesbuf->gptr() - _aesbuf->egptr(), dir, std::ios_base::in);
     }
     pos_type absPos;
     if (dir == std::ios_base::beg) {
@@ -170,11 +263,11 @@ aesbuf::pos_type iaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir d
  
     _sbuf->pubseekoff(bufferAbsolutePos + _offsetInput, std::ios_base::beg, std::ios_base::in);
     readNextData();
-    gbump((int) offsetInBlock);
+    _aesbuf->gbump((int) offsetInBlock);
     return absPos;
 }
 
-int iaesbuf::readNextData()
+int iaesbuf::iaesbufimpl::readNextData()
 {
     if (_finalized) {
         resetg();
@@ -209,15 +302,15 @@ int iaesbuf::readNextData()
     return 0;
 }
 
-void iaesbuf::resetg(int size)
+void iaesbuf::iaesbufimpl::resetg(int size)
 {
-    setg(_bufferDec, _bufferDec, _bufferDec + size);
+    _aesbuf->setg(_bufferDec, _bufferDec, _bufferDec + size);
 }
 
 /***********************************************/
 // oaesbuf
-oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxEnc(nullptr, &::EVP_CIPHER_CTX_free), _offsetInBuffer(0)
+oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     secured_buffer<unsigned char> key;
     if (!derivePassword(cipherType, key, password, salt, saltlen, iter)) { return; }
@@ -233,8 +326,8 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxEnc(nullptr, &::EVP_CIPHER_CTX_free), _offsetInBuffer(0)
+oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     if (ivLen != EVP_CIPHER_get_iv_length(cipherType)) { return; }
     if (!createIv(cipherType)) { return; }
@@ -247,8 +340,8 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxEnc(nullptr, &::EVP_CIPHER_CTX_free), _offsetInBuffer(0)
+oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     secured_buffer<unsigned char> key;
     if (!derivePassword(cipherType, key, password, salt, saltlen, iter)) { return; }
@@ -265,8 +358,8 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _uCtxEnc(nullptr, &::EVP_CIPHER_CTX_free), _offsetInBuffer(0)
+oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     if (!createIv(cipherType)) { return; }
     _sbuf->sputn((char*)_iv.get(), _iv.currentSize());
@@ -280,7 +373,7 @@ oaesbuf::oaesbuf(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secur
     }
 }
 
-bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
+bool oaesbuf::oaesbufimpl::createIv(const EVP_CIPHER* cipherType)
 {
     if ((RAND_status() != 1) && (RAND_poll() != 1)) {
         _iv.reset();
@@ -288,7 +381,7 @@ bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
     }
     int ivLen = EVP_CIPHER_get_iv_length(cipherType);
     _iv.reset(ivLen);
-    if (RAND_bytes(_iv.get(), ivLen) == 1) {
+    if (RAND_priv_bytes(_iv.get(), ivLen) == 1) {
         _iv.setCurrentSize(ivLen);
         return true;
     } else {
@@ -297,16 +390,16 @@ bool oaesbuf::createIv(const EVP_CIPHER* cipherType)
     }
 }
 
-oaesbuf::~oaesbuf()
+oaesbuf::oaesbufimpl::~oaesbufimpl()
 {
     finalize();
 }
 
-void oaesbuf::finalize()
+void oaesbuf::oaesbufimpl::finalize()
 {
     if (!_finalized && _isValid()) {
         _finalized = true;
-        _sync();
+        sync();
 
         std::unique_ptr<char[]> outBuffer(new char[aesbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
         int outProcessSize = 0;
@@ -321,7 +414,7 @@ void oaesbuf::finalize()
     }
 }
 
-int oaesbuf::_sync()
+int oaesbuf::oaesbufimpl::sync()
 {
     if (!_isValid()) { return -1; }
     std::unique_ptr<char[]> outBuffer(new char[aesbuf::BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH]);
@@ -331,7 +424,7 @@ int oaesbuf::_sync()
                           (unsigned char*) outBuffer.get(),
                           &outProcessSize,
                           (unsigned char*) _bufferEnc,
-                          (int) (pptr() - pbase())) <= 0) {
+                          (int) (_aesbuf->pptr() - _aesbuf->pbase())) <= 0) {
         resetp();
         return -1;
     }
@@ -341,28 +434,28 @@ int oaesbuf::_sync()
     return 0;
 }
 
-aesbuf::int_type oaesbuf::overflow(aesbuf::int_type ch)
+oaesbuf::int_type oaesbuf::oaesbufimpl::overflow(oaesbuf::int_type ch)
 {
-    if (_sync() < 0) {
+    if (sync() < 0) {
         resetp();
         throw std::exception();
     }
     
     if (!traits_type::eq_int_type(ch, std::char_traits<char>::eof())) {
-        sputc(ch);
+        _aesbuf->sputc(ch);
         return ch;
     } else {
         return traits_type::not_eof(ch);
     }
 }
 
-aesbuf::pos_type oaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
+oaesbuf::pos_type oaesbuf::oaesbufimpl::seekoff(oaesbuf::off_type off, std::ios_base::seekdir dir, std::ios_base::openmode which)
 {
     if (!_isValid()) { throw std::exception(); }
     if (!isSeekable() || (which != std::ios_base::out)) {
         return pos_type(off_type(-1));
     }
-    if (_sync() < 0) {
+    if (sync() < 0) {
         throw std::exception();
     }
     pos_type absPos;
@@ -396,9 +489,237 @@ aesbuf::pos_type oaesbuf::seekoff(aesbuf::off_type off, std::ios_base::seekdir d
     return absPos;
 }
 
-void oaesbuf::resetp(int offset)
+void oaesbuf::oaesbufimpl::resetp(int offset)
 {
     _offsetInBuffer = offset;
-    setp(_bufferEnc, _bufferEnc + BUFFER_SIZE);
-    pbump((int) _offsetInBuffer);
+    _aesbuf->setp(_bufferEnc, _bufferEnc + BUFFER_SIZE);
+    _aesbuf->pbump((int) _offsetInBuffer);
+}
+
+iaesstream::iaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _buf(sbuf, cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+iaesstream::iaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, const unsigned char *iv, int ivLen)
+    : iaesstream(sbuf, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+iaesstream::iaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _buf(sbuf, cipherType, key, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+iaesstream::iaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::istream(nullptr), _buf(sbuf, cipherType, password, salt, saltlen, iter)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+iaesstream::iaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::istream(nullptr), _buf(sbuf, cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+iaesstream::~iaesstream() = default;
+
+bool iaesstream::isSeekable() const
+{
+    return _buf.isSeekable();
+}
+
+ifaesstream::ifaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, const unsigned char *iv, int ivLen)
+    : ifaesstream(filename, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+ifaesstream::ifaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, const unsigned char *iv, int ivLen)
+    : ifaesstream(filename, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+ifaesstream::ifaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::ifaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::istream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ifaesstream::~ifaesstream() = default;
+
+bool ifaesstream::isSeekable() const
+{
+    return _buf.isSeekable();
+}
+
+void ifaesstream::close() {
+    _fstr.close();
+}
+
+oaesstream::oaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _buf(sbuf, cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+oaesstream::oaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, unsigned char *iv, int ivLen)
+    : oaesstream(sbuf, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+oaesstream::oaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _buf(sbuf, cipherType, key, iv, ivLen) {
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+oaesstream::oaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::ostream(nullptr), _buf(sbuf, cipherType, password, salt, saltlen, iter)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+oaesstream::oaesstream(std::streambuf* sbuf, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::ostream(nullptr), _buf(sbuf, cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid()) { setstate(std::ios::failbit); }
+}
+
+oaesstream::~oaesstream() = default;
+    
+bool oaesstream::isSeekable() const
+{
+    return _buf.isSeekable();
+}
+
+ofaesstream::ofaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, unsigned char *iv, int ivLen)
+    : ofaesstream(filename, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+ofaesstream::ofaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, unsigned char *iv, int ivLen)
+    : ofaesstream(filename, cipherType, password, salt, saltlen, DEFAULT_ITER, iv, ivLen)
+{}
+
+ofaesstream::ofaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key, iv, ivLen)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, password, salt, saltlen, iter) {
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const char *filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::ofaesstream(const std::string& filename, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
+    : std::ostream(nullptr), _fstr(filename, std::ios::binary), _buf(_fstr.rdbuf(), cipherType, key)
+{
+    init(&_buf);
+    if (!_buf.isValid() || !_fstr) { setstate(std::ios::failbit); }
+}
+
+ofaesstream::~ofaesstream() = default;
+    
+bool ofaesstream::isSeekable() const
+{
+    return _buf.isSeekable();
+}
+
+void ofaesstream::close()
+{
+    _buf.finalize();
+    _fstr.close();
 }

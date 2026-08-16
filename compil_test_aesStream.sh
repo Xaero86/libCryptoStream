@@ -7,7 +7,7 @@ BIN_DIR=./bin
 
 mkdir -p $BIN_DIR
 
-g++ src/aesstream.cpp test/testaesstream.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_AES
+g++ test/testaesstream.cpp -o $BIN_DIR/$EXE_TEST_AES $EXE_INC $EXE_LD
 
 if [ $? -ne 0 ]
 then

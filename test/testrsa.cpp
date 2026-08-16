@@ -133,6 +133,7 @@ bool rsaTestReadKey(const char* keyFile) {
             return hasPriv && hasPub;
         }
     }
+    return false;
 }
 
 bool rsaTestReadPub(const char* pubFile) {
@@ -147,6 +148,7 @@ bool rsaTestReadPub(const char* pubFile) {
             return !hasPriv && hasPub;
         }
     }
+    return false;
 }
 
 bool rsaTestEncrypt(const char* pubFile, const char* inFile, const char* outFile) {
@@ -163,6 +165,7 @@ bool rsaTestEncrypt(const char* pubFile, const char* inFile, const char* outFile
         std::ofstream out(outFile, std::ios::binary);
         return tool.encrypt(out, in);
     }
+    return false;
 }
 
 bool rsaTestDecrypt(const char* keyFile, const char* inFile, const char* outFile) {
@@ -179,6 +182,7 @@ bool rsaTestDecrypt(const char* keyFile, const char* inFile, const char* outFile
         std::ofstream out(outFile, std::ios::binary);
         return tool.decrypt(out, in);
     }
+    return false;
 }
 
 int main(int argc, char* argv[]) {

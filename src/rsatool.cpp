@@ -1,22 +1,93 @@
 #include "rsatool.h"
+#include "rsatoolimpl.h"
+
+#include "tools.h"
 
 #include <openssl/rsa.h>
-#include <openssl/encoder.h>
-#include <openssl/decoder.h>
 
-bool RsaTool::generateKey(int keySize)
+RsaTool::RsaTool() noexcept
+    : _impl(std::make_unique<RsaToolImpl>())
+{}
+
+RsaTool::~RsaTool() = default;
+
+bool RsaTool::generateKey(int keySize) noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    return _impl->generateKey(keySize);
+}
+
+bool RsaTool::getPrivateKey(std::ostream &out, bool formatText) const noexcept
+{
+    return _impl->getPrivateKey(out, formatText);
+}
+
+bool RsaTool::getPrivateKey(secured_buffer<unsigned char> &out, bool formatText) const noexcept
+{
+    return _impl->getPrivateKey(out, formatText);
+}
+
+bool RsaTool::getPublicKey(std::ostream &out, bool formatText) const noexcept
+{
+    return _impl->getPublicKey(out, formatText);
+}
+
+bool RsaTool::getPublicKey(secured_buffer<unsigned char> &out, bool formatText) const noexcept
+{
+    return _impl->getPublicKey(out, formatText);
+}
+
+bool RsaTool::setKey(std::istream &key) noexcept
+{
+    return _impl->setKey(key);
+}
+
+bool RsaTool::setKey(const secured_buffer<unsigned char> &key) noexcept
+{
+    return _impl->setKey(key);
+}
+
+bool RsaTool::configured() const noexcept
+{
+    return _impl->configured();
+}
+
+bool RsaTool::hasPrivateKey() const noexcept
+{
+    return _impl->hasPrivateKey();
+}
+
+bool RsaTool::hasPublicKey() const noexcept
+{
+    return _impl->hasPublicKey();
+}
+
+bool RsaTool::decrypt(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->decrypt(out, in);
+}
+
+bool RsaTool::encrypt(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->encrypt(out, in);
+}
+
+bool RsaTool::RsaToolImpl::generateKey(int keySize) noexcept
+{
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     _pKey.reset();
-    resetKeyStatus();
+    _hasPrivateKey = false;
+    _hasPublicKey = false;
     
     if (keySize <= 0) {
         return false;
     }
     
     EVP_PKEY *pkey = nullptr;
-    std::unique_ptr<EVP_PKEY_CTX, decltype(&::EVP_PKEY_CTX_free)> uCtx(EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr), &::EVP_PKEY_CTX_free);
+    EvpPKeyCtxPtr uCtx(EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr));
 
     if (!uCtx) {
         return false;
@@ -39,7 +110,7 @@ bool RsaTool::generateKey(int keySize)
     return true;
 }
 
-bool RsaTool::getPrivateKey(std::ostream &out, bool formatText) const
+bool RsaTool::RsaToolImpl::getPrivateKey(std::ostream &out, bool formatText) const noexcept
 {
     secured_buffer<unsigned char> outBuffer;
     if (getPrivateKey(outBuffer, formatText)) {
@@ -50,27 +121,30 @@ bool RsaTool::getPrivateKey(std::ostream &out, bool formatText) const
     }
 }
 
-bool RsaTool::getPrivateKey(secured_buffer<unsigned char> &out, bool formatText) const
+bool RsaTool::RsaToolImpl::getPrivateKey(secured_buffer<unsigned char> &out, bool formatText) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     if (!_pKey) {
         return false;
     }
-	const char *format = formatText?"PEM":"DER";
-    std::unique_ptr<OSSL_ENCODER_CTX, decltype(&::OSSL_ENCODER_CTX_free)> uEncCtx(nullptr, &::OSSL_ENCODER_CTX_free);
-	unsigned char *data = nullptr;
-	std::size_t datalen;
+    const char *format = formatText?"PEM":"DER";
+    OsslEncoderCtxPtr uEncCtx;
+    unsigned char *data = nullptr;
+    std::size_t datalen;
 
     uEncCtx.reset(OSSL_ENCODER_CTX_new_for_pkey(_pKey.get(),
                                                 OSSL_KEYMGMT_SELECT_KEYPAIR | OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS,
                                                 format, nullptr, nullptr));
-	if (!uEncCtx) {
+    if (!uEncCtx) {
         return false;
-	}
-	if (OSSL_ENCODER_to_data(uEncCtx.get(), &data, &datalen) <= 0) {
+    }
+    if (OSSL_ENCODER_to_data(uEncCtx.get(), &data, &datalen) <= 0) {
         return false;
-	}
+    }
     out.reset(datalen);
     out.appendData(data, datalen);
     OPENSSL_free(data);
@@ -78,7 +152,7 @@ bool RsaTool::getPrivateKey(secured_buffer<unsigned char> &out, bool formatText)
     return true;
 }
 
-bool RsaTool::getPublicKey(std::ostream &out, bool formatText) const
+bool RsaTool::RsaToolImpl::getPublicKey(std::ostream &out, bool formatText) const noexcept
 {
     secured_buffer<unsigned char> outBuffer;
     if (getPublicKey(outBuffer, formatText)) {
@@ -89,27 +163,30 @@ bool RsaTool::getPublicKey(std::ostream &out, bool formatText) const
     }
 }
 
-bool RsaTool::getPublicKey(secured_buffer<unsigned char> &out, bool formatText) const
+bool RsaTool::RsaToolImpl::getPublicKey(secured_buffer<unsigned char> &out, bool formatText) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     if (!_pKey) {
         return false;
     }
-	const char *format = formatText?"PEM":"DER";
-    std::unique_ptr<OSSL_ENCODER_CTX, decltype(&::OSSL_ENCODER_CTX_free)> uEncCtx(nullptr, &::OSSL_ENCODER_CTX_free);
-	unsigned char *data = nullptr;
-	std::size_t datalen;
+    const char *format = formatText?"PEM":"DER";
+    OsslEncoderCtxPtr uEncCtx;
+    unsigned char *data = nullptr;
+    std::size_t datalen;
 
     uEncCtx.reset(OSSL_ENCODER_CTX_new_for_pkey(_pKey.get(),
                                                 OSSL_KEYMGMT_SELECT_PUBLIC_KEY | OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS,
                                                 format, nullptr, nullptr));
-	if (!uEncCtx) {
+    if (!uEncCtx) {
         return false;
-	}
-	if (OSSL_ENCODER_to_data(uEncCtx.get(), &data, &datalen) <= 0) {
+    }
+    if (OSSL_ENCODER_to_data(uEncCtx.get(), &data, &datalen) <= 0) {
         return false;
-	}
+    }
     out.reset(datalen);
     out.appendData(data, datalen);
     OPENSSL_free(data);
@@ -117,33 +194,40 @@ bool RsaTool::getPublicKey(secured_buffer<unsigned char> &out, bool formatText) 
     return true;
 }
 
-bool RsaTool::setKey(std::istream &in)
+bool RsaTool::RsaToolImpl::setKey(std::istream &key) noexcept
 {
-    std::size_t inLen = InStreamSize(in);
-    secured_buffer<unsigned char> inBuf(inLen);
-    in.read((char*) inBuf.get(), inLen);
-    inBuf.setCurrentSize(inLen);
+    std::size_t keyLen = InStreamSize(key);
+    secured_buffer<unsigned char> keyBuf(keyLen);
+    key.read((char*) keyBuf.get(), keyLen);
+    if (key.gcount() != keyLen) {
+        return false;
+    }
+    keyBuf.setCurrentSize(keyLen);
 
-    return setKey(inBuf);
+    return setKey(keyBuf);
 }
 
-bool RsaTool::setKey(const secured_buffer<unsigned char> &in)
+bool RsaTool::RsaToolImpl::setKey(const secured_buffer<unsigned char> &key) noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     _pKey.reset();
-    resetKeyStatus();
+    _hasPrivateKey = false;
+    _hasPublicKey = false;
     
-    std::unique_ptr<OSSL_DECODER_CTX, decltype(&::OSSL_DECODER_CTX_free)> uDecCtx(nullptr, &::OSSL_DECODER_CTX_free);
+    OsslDecoderCtxPtr uDecCtx;
     EVP_PKEY *pkey = nullptr;
-    const unsigned char *data = in.get();
-    std::size_t datalen = in.currentSize();
+    const unsigned char *data = key.get();
+    std::size_t datalen = key.currentSize();
     
     uDecCtx.reset(OSSL_DECODER_CTX_new_for_pkey(&pkey, nullptr, nullptr, nullptr,
                                                 0, nullptr, nullptr));
     if (!uDecCtx) {
         return false;
-	}                                   
+    }                                   
     
     if (OSSL_DECODER_from_data(uDecCtx.get(), &data, &datalen) <= 0) {
         return false;
@@ -154,15 +238,9 @@ bool RsaTool::setKey(const secured_buffer<unsigned char> &in)
     return true;
 }
 
-void RsaTool::resetKeyStatus()
+void RsaTool::RsaToolImpl::computeKeyStatus(EVP_PKEY *pkey) noexcept
 {
-    _hasPrivateKey = false;
-    _hasPublicKey = false;
-}
-
-void RsaTool::computeKeyStatus(EVP_PKEY *pkey)
-{
-    std::unique_ptr<EVP_PKEY_CTX, decltype(&::EVP_PKEY_CTX_free)> uCtx(EVP_PKEY_CTX_new(pkey, nullptr), &::EVP_PKEY_CTX_free);
+    EvpPKeyCtxPtr uCtx(EVP_PKEY_CTX_new(pkey, nullptr));
     if (!uCtx) {
         return;
     }
@@ -174,15 +252,18 @@ void RsaTool::computeKeyStatus(EVP_PKEY *pkey)
     }
 }
 
-bool RsaTool::decrypt(std::ostream &out, std::istream &in) const
+bool RsaTool::RsaToolImpl::decrypt(std::ostream &out, std::istream &in) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     if (!_hasPrivateKey) {
         return false;
     }
     
-    std::unique_ptr<EVP_PKEY_CTX, decltype(&::EVP_PKEY_CTX_free)> uCtx(EVP_PKEY_CTX_new(_pKey.get(), nullptr), &::EVP_PKEY_CTX_free);
+    EvpPKeyCtxPtr uCtx(EVP_PKEY_CTX_new(_pKey.get(), nullptr));
     if (!uCtx) {
         return false;
     }
@@ -211,15 +292,18 @@ bool RsaTool::decrypt(std::ostream &out, std::istream &in) const
     return true;
 }
 
-bool RsaTool::encrypt(std::ostream &out, std::istream &in) const
+bool RsaTool::RsaToolImpl::encrypt(std::ostream &out, std::istream &in) const noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
     if (!_hasPublicKey) {
         return false;
     }
     
-    std::unique_ptr<EVP_PKEY_CTX, decltype(&::EVP_PKEY_CTX_free)> uCtx(EVP_PKEY_CTX_new(_pKey.get(), nullptr), &::EVP_PKEY_CTX_free);
+    EvpPKeyCtxPtr uCtx(EVP_PKEY_CTX_new(_pKey.get(), nullptr));
     if (!uCtx) {
         return false;
     }
@@ -246,17 +330,4 @@ bool RsaTool::encrypt(std::ostream &out, std::istream &in) const
     }
     out.write((const char*) outData.get(), (std::streamsize) outLen);
     return true;
-}
-
-std::size_t RsaTool::InStreamSize(std::istream &in)
-{
-    std::size_t currentInPos = in.tellg();
-    in.seekg(0, std::istream::end);
-    std::size_t endInPos = in.tellg();
-    in.seekg(currentInPos, std::istream::beg);
-    
-    if (in.fail()) {
-        return -1;
-    }
-    return endInPos - currentInPos;
 }

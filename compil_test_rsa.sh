@@ -7,7 +7,7 @@ BIN_DIR=./bin
 
 mkdir -p $BIN_DIR
 
-g++ src/rsatool.cpp test/testrsa.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_RSA
+g++ test/testrsa.cpp -o $BIN_DIR/$EXE_TEST_RSA $EXE_INC $EXE_LD
 
 if [ $? -ne 0 ]
 then
@@ -31,8 +31,8 @@ RSA_PUB_DER_REF=rsaPubRefDer.pub
 RSA_ENCRYPT_REF_PEM=rsaEncryptRefPem.cip
 RSA_ENCRYPT_REF_DER=rsaEncryptRefDer.cip
 RSA_SIG_DATA_REF=rsaSigDataRef.bin
-RSA_KEY_REF_PEM=rsaKeyRefPem.sig
-RSA_KEY_REF_DER=rsaKeyRefDer.sig
+RSA_KEY_PEM_REF_SIG=rsaKeyRefPem.sig
+RSA_KEY_DER_REF_SIG=rsaKeyRefDer.sig
 
 RSA_KEY_OUT=rsaKeyOut.key
 RSA_PUB_OUT=rsaPubOut.pub
@@ -234,8 +234,8 @@ openssl rsa -pubout -in $REF_DIR/$RSA_KEY_PEM_REF -out $REF_DIR/$RSA_PUB_PEM_REF
 openssl rsa -pubout -in $REF_DIR/$RSA_KEY_DER_REF -out $REF_DIR/$RSA_PUB_DER_REF -outform DER 2>/dev/null
 
 # Signature
-openssl pkeyutl -sign -inkey $REF_DIR/$RSA_KEY_PEM_REF -in $REF_DIR/$RSA_SIG_DATA_REF -out $REF_DIR/$RSA_KEY_REF_PEM
-openssl pkeyutl -sign -inkey $REF_DIR/$RSA_KEY_DER_REF -in $REF_DIR/$RSA_SIG_DATA_REF -out $REF_DIR/$RSA_KEY_REF_DER
+openssl pkeyutl -sign -inkey $REF_DIR/$RSA_KEY_PEM_REF -in $REF_DIR/$RSA_SIG_DATA_REF -out $REF_DIR/$RSA_KEY_PEM_REF_SIG
+openssl pkeyutl -sign -inkey $REF_DIR/$RSA_KEY_DER_REF -in $REF_DIR/$RSA_SIG_DATA_REF -out $REF_DIR/$RSA_KEY_DER_REF_SIG
 
 # Encrypted
 openssl pkeyutl -pkeyopt rsa_padding_mode:oeap -encrypt -pubin -in $REF_DIR/$RSA_CLEAR_REF -inkey $REF_DIR/$RSA_PUB_PEM_REF -out $REF_DIR/$RSA_ENCRYPT_REF_PEM
@@ -245,12 +245,12 @@ testGeneratePrivateKey PEM 1
 testGeneratePrivateKey PEM 2
 testGeneratePrivateKey DER 1
 testGeneratePrivateKey DER 2
-testGeneratePublicKey PEM 1 $RSA_KEY_PEM_REF $RSA_KEY_REF_PEM
-testGeneratePublicKey PEM 2 $RSA_KEY_PEM_REF $RSA_KEY_REF_PEM
-testGeneratePublicKey DER 1 $RSA_KEY_DER_REF $RSA_KEY_REF_DER
-testGeneratePublicKey DER 2 $RSA_KEY_DER_REF $RSA_KEY_REF_DER
-testReadKey $RSA_KEY_REF_PEM
-testReadKey $RSA_KEY_REF_DER
+testGeneratePublicKey PEM 1 $RSA_KEY_PEM_REF $RSA_KEY_PEM_REF_SIG
+testGeneratePublicKey PEM 2 $RSA_KEY_PEM_REF $RSA_KEY_PEM_REF_SIG
+testGeneratePublicKey DER 1 $RSA_KEY_DER_REF $RSA_KEY_DER_REF_SIG
+testGeneratePublicKey DER 2 $RSA_KEY_DER_REF $RSA_KEY_DER_REF_SIG
+testReadKey $RSA_KEY_PEM_REF
+testReadKey $RSA_KEY_DER_REF
 testReadPub $RSA_PUB_PEM_REF
 testReadPub $RSA_PUB_DER_REF
 testRsaEncryptFile $RSA_KEY_PEM_REF $RSA_PUB_PEM_REF

@@ -27,13 +27,13 @@ template <typename T>
 struct secured_buffer final
 {
     static_assert(std::is_scalar<T>::value, "Only scalar types allowed");
-    
+
     // constructors
     constexpr secured_buffer() noexcept
         : _maxSize(0), _currentSize(0), _data(nullptr) {}
     constexpr explicit secured_buffer(std::nullptr_t) noexcept
         : secured_buffer() {}
-    explicit secured_buffer(std::size_t maxSize) noexcept
+    explicit secured_buffer(std::size_t maxSize)
         : secured_buffer() {
         if (maxSize > 0) {
             _maxSize = maxSize;
@@ -61,7 +61,7 @@ struct secured_buffer final
     virtual ~secured_buffer() {
         reset();
     }
-    
+
     // operator =
     secured_buffer& operator=(secured_buffer&& src) noexcept {
         reset();
@@ -85,7 +85,7 @@ struct secured_buffer final
         _nullify();
         return data;
     }
-    
+
     // reset
     void reset() noexcept {
         if ((_maxSize > 0) && (_data != nullptr)) {
@@ -98,7 +98,7 @@ struct secured_buffer final
     void reset(std::nullptr_t) noexcept {
         reset();
     }
-    void reset(std::size_t maxSize) noexcept {
+    void reset(std::size_t maxSize) {
         reset();
         if (maxSize > 0) {
             _maxSize = maxSize;
@@ -114,7 +114,7 @@ struct secured_buffer final
             secure_lock(_data, _maxSize * sizeof(T));
         }
     }
-    
+
     // swap
     void swap(secured_buffer& other) noexcept {
         if ((_data != nullptr) && (other._data != nullptr)) {
@@ -139,7 +139,7 @@ struct secured_buffer final
             other._nullify();
         }
     }
-    
+
     // get
     std::size_t maxSize() const noexcept {
         return _maxSize;
@@ -179,7 +179,7 @@ struct secured_buffer final
         _currentSize += size;
         return true;
     }
-    
+
     // operator bool
     explicit operator bool() const noexcept {
         return _data != nullptr;
@@ -195,7 +195,7 @@ struct secured_buffer final
             secure_zeromem(_data, _maxSize * sizeof(T));
         }
     }
-    
+
 private:
     std::size_t _maxSize;
     std::size_t _currentSize;

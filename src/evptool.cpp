@@ -1,13 +1,67 @@
 #include "evptool.h"
+#include "evptoolimpl.h"
+
+#include "tools.h"
 
 #include <ostream>
 #include <istream>
-#include <openssl/rsa.h>
-#include <openssl/decoder.h>
 #include <openssl/rand.h>
 
-EvpTool::EvpTool(const EVP_CIPHER* cipherType, Envelope* envelope)
-    : _cipherType(cipherType), _envelope(envelope), _vKey(), _hasPrivateKey(false), _hasPublicKey(false)
+EvpTool::EvpTool(const EVP_CIPHER* cipherType, Envelope* envelope) noexcept
+    : _impl(std::make_unique<EvpToolImpl>(cipherType, envelope))
+{}
+
+EvpTool::~EvpTool() = default;
+
+void EvpTool::reset() noexcept
+{
+    _impl->reset();
+}
+
+bool EvpTool::addKey(std::istream &key) noexcept
+{
+    return _impl->addKey(key);
+}
+
+bool EvpTool::addKey(const secured_buffer<unsigned char> &key) noexcept
+{
+    return _impl->addKey(key);
+}
+
+void EvpTool::clearKeys() noexcept
+{
+    _impl->clearKeys();
+}
+
+bool EvpTool::isValid() const noexcept
+{
+    return _impl->isValid();
+}
+
+bool EvpTool::hasPrivateKey() const noexcept
+{
+    return _impl->hasPrivateKey();
+}
+
+bool EvpTool::hasPublicKey() const noexcept
+{
+    return _impl->hasPublicKey();
+}
+
+bool EvpTool::open(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->open(out, in);
+}
+
+bool EvpTool::seal(std::ostream &out, std::istream &in) const noexcept
+{
+    return _impl->seal(out, in);
+}
+
+static constexpr std::size_t CIPHER_PROCESS_BLOCK_SIZE = 4096;
+
+EvpTool::EvpToolImpl::EvpToolImpl(const EVP_CIPHER* cipherType, Envelope* envelope) noexcept
+    : _cipherType(cipherType), _envelope(envelope), _vKeys(), _hasPrivateKey(false), _hasPublicKey(false), _inBuffer(), _outBuffer()
 {
     if (EVP_CIPHER_get_flags(_cipherType) & EVP_CIPH_FLAG_AEAD_CIPHER) {
         _cipherType = nullptr;
@@ -15,35 +69,52 @@ EvpTool::EvpTool(const EVP_CIPHER* cipherType, Envelope* envelope)
     if (!_envelope) {
         _cipherType = nullptr;
     }
+    try {
+        _inBuffer.reset(CIPHER_PROCESS_BLOCK_SIZE);
+        _outBuffer.reset(CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH);
+    } catch (std::bad_alloc const&) {
+        _cipherType = nullptr;
+    }
 }
 
-void EvpTool::reset()
+void EvpTool::EvpToolImpl::reset() noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    _vKey.clear();
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return;
+    }
+    _vKeys.clear();
 }
 
-bool EvpTool::addKey(std::istream &key)
+bool EvpTool::EvpToolImpl::addKey(std::istream &key) noexcept
 {
     std::size_t keyLen = InStreamSize(key);
     secured_buffer<unsigned char> keyBuf(keyLen);
     key.read((char*) keyBuf.get(), (int) keyLen);
+    if (key.gcount() != keyLen) {
+        return false;
+    }
     keyBuf.setCurrentSize(keyLen);
 
     return addKey(keyBuf);
 }
 
-bool EvpTool::addKey(const secured_buffer<unsigned char> &key)
+bool EvpTool::EvpToolImpl::addKey(const secured_buffer<unsigned char> &key) noexcept
 {
     if (!isValid()) { return false; }
     
-    std::lock_guard<std::mutex> guard(_mutex);
-
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
+    
     EVP_PKEY *pkey = nullptr;
     const unsigned char *data = key.get();
     size_t datalen = key.currentSize();
 
-    std::unique_ptr<OSSL_DECODER_CTX, decltype(&::OSSL_DECODER_CTX_free)> uDecCtx(nullptr, &::OSSL_DECODER_CTX_free);
+    OsslDecoderCtxPtr uDecCtx;
     uDecCtx.reset(OSSL_DECODER_CTX_new_for_pkey(&pkey, nullptr, nullptr, nullptr,
                                                 0, nullptr, nullptr));
     if (!uDecCtx) {
@@ -55,7 +126,7 @@ bool EvpTool::addKey(const secured_buffer<unsigned char> &key)
     }
 
     if (!_hasPrivateKey || !_hasPublicKey) {
-        std::unique_ptr<EVP_PKEY_CTX, decltype(&::EVP_PKEY_CTX_free)> uCtx(EVP_PKEY_CTX_new(pkey, nullptr), &::EVP_PKEY_CTX_free);
+        EvpPKeyCtxPtr uCtx(EVP_PKEY_CTX_new(pkey, nullptr));
         if (!uCtx) {
             return false;
         }
@@ -66,25 +137,31 @@ bool EvpTool::addKey(const secured_buffer<unsigned char> &key)
             _hasPublicKey = true;
         }
     }
-    _vKey.push_back(std::unique_ptr<EVP_PKEY, decltype(&::EVP_PKEY_free)>(pkey, &::EVP_PKEY_free));
+    _vKeys.push_back(EvpPKeyPtr(pkey));
     
     return true;
 }
 
-void EvpTool::clearKeys()
+void EvpTool::EvpToolImpl::clearKeys() noexcept
 {
-    std::lock_guard<std::mutex> guard(_mutex);
-    _vKey.clear();
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return;
+    }
+    _vKeys.clear();
 }
 
-#define CIPHER_PROCESS_BLOCK_SIZE          1024
-
-bool EvpTool::open(std::ostream &out, std::istream &in) const
+bool EvpTool::EvpToolImpl::open(std::ostream &out, std::istream &in) const noexcept
 {
     if (!isValid()) { return false; }
     
-    std::lock_guard<std::mutex> guard(_mutex);
-
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
+    
     if (!_hasPrivateKey) {
         return false;
     }
@@ -97,12 +174,12 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
         return false;
     }
     
-    std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)> uCtx(EVP_CIPHER_CTX_new(), &::EVP_CIPHER_CTX_free);
+    EvpCipherCtxPtr uCtx(EVP_CIPHER_CTX_new());
     if (!uCtx) {
         return false;
     }
     bool found = false;
-    for (const auto& key : _vKey) {
+    for (const auto& key : _vKeys) {
         for (int i = 0; i < _envelope->nbKeys(); i++) {
             if (EVP_OpenInit(uCtx.get(), _cipherType,
                              _envelope->key(i), (int) _envelope->keyLen(i),
@@ -119,14 +196,12 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
         return false;
     }
     
-    std::unique_ptr<unsigned char[]> inBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE]);
-    std::unique_ptr<unsigned char[]> outBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH]);
     int outProcessSize = 0;
     std::size_t totalReadSize = 0;
     std::size_t nbRead = 0;
  
     do {
-        in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
+        in.read((char*) _inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         nbRead = in.gcount();
         if (_envelope->footerPos() > 0) {
             if (totalReadSize + nbRead > (std::size_t) (_envelope->footerPos() - _envelope->dataPos())) {
@@ -134,46 +209,50 @@ bool EvpTool::open(std::ostream &out, std::istream &in) const
             }
         }
         if (nbRead > 0) {
-            if (EVP_DecryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, inBuffer.get(), (int) nbRead) <= 0) {
+            if (EVP_DecryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, _inBuffer.get(), (int) nbRead) <= 0) {
                 return false;
             }
-            out.write((const char*) outBuffer.get(), outProcessSize);
+            out.write((const char*) _outBuffer.get(), outProcessSize);
         }
         totalReadSize += nbRead;
     } while (nbRead == CIPHER_PROCESS_BLOCK_SIZE);
 
-    if (EVP_DecryptFinal_ex(uCtx.get(), outBuffer.get(), &outProcessSize) <= 0) {
+    if (EVP_DecryptFinal_ex(uCtx.get(), _outBuffer.get(), &outProcessSize) <= 0) {
         return false;
     }
-    out.write((const char*) outBuffer.get(), outProcessSize);
+    out.write((const char*) _outBuffer.get(), outProcessSize);
 
     return true;
 }
 
-bool EvpTool::seal(std::ostream &out, std::istream &in) const
+bool EvpTool::EvpToolImpl::seal(std::ostream &out, std::istream &in) const noexcept
 {
     if (!isValid()) { return false; }
     if ((RAND_status() != 1) && (RAND_poll() != 1)) { return false; }
     
-    std::lock_guard<std::mutex> guard(_mutex);
+    try {
+        std::lock_guard<std::mutex> guard(_mutex);
+    } catch (std::system_error const&) {
+        return false;
+    }
 
     if (!_hasPublicKey) {
         return false;
     }
     _envelope->reset();
-    std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)> uCtx(EVP_CIPHER_CTX_new(), &::EVP_CIPHER_CTX_free);
+    EvpCipherCtxPtr uCtx(EVP_CIPHER_CTX_new());
     if (!uCtx) {
         return false;
     }
 
     _envelope->resetIv(EVP_CIPHER_iv_length(_cipherType));
-    std::size_t nbKey = _vKey.size();
+    std::size_t nbKey = _vKeys.size();
     std::unique_ptr<unsigned char *[]> ek(new unsigned char *[nbKey]);
     std::unique_ptr<int32_t[]> ekl(new int32_t[nbKey]);
     std::unique_ptr<EVP_PKEY *[]> pubk(new EVP_PKEY *[nbKey]);
 
     for (int i = 0; i < nbKey; i++) {
-        pubk[i] = _vKey[i].get();
+        pubk[i] = _vKeys[i].get();
         ek[i] = _envelope->addKey(EVP_PKEY_size(pubk[i]));
         ekl[i] = 0;
     }
@@ -192,27 +271,24 @@ bool EvpTool::seal(std::ostream &out, std::istream &in) const
         return false;
     }
 
-    std::unique_ptr<unsigned char[]> inBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE]);
-    std::unique_ptr<unsigned char[]> outBuffer(new unsigned char[CIPHER_PROCESS_BLOCK_SIZE + EVP_MAX_BLOCK_LENGTH]);
-
     int outProcessSize = 0;
     do {
-        in.read((char*) inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
+        in.read((char*) _inBuffer.get(), CIPHER_PROCESS_BLOCK_SIZE);
         if (in.gcount() > 0) {
-            if (EVP_EncryptUpdate(uCtx.get(), outBuffer.get(), &outProcessSize, inBuffer.get(), (int) in.gcount()) <= 0) {
+            if (EVP_EncryptUpdate(uCtx.get(), _outBuffer.get(), &outProcessSize, _inBuffer.get(), (int) in.gcount()) <= 0) {
                 return false;
             }
-            out.write((const char*) outBuffer.get(), outProcessSize);
+            out.write((const char*) _outBuffer.get(), outProcessSize);
             if (out.bad()) {
                 return false;
             }
         }
     } while (in.gcount() == CIPHER_PROCESS_BLOCK_SIZE);
 
-    if (EVP_EncryptFinal_ex(uCtx.get(), outBuffer.get(), &outProcessSize) <= 0) {
+    if (EVP_EncryptFinal_ex(uCtx.get(), _outBuffer.get(), &outProcessSize) <= 0) {
         return false;
     }
-    out.write((const char*) outBuffer.get(), outProcessSize);
+    out.write((const char*) _outBuffer.get(), outProcessSize);
     if (out.bad()) {
         return false;
     }
@@ -222,17 +298,4 @@ bool EvpTool::seal(std::ostream &out, std::istream &in) const
     }
 
     return true;
-}
-
-std::size_t EvpTool::InStreamSize(std::istream &in)
-{
-    std::size_t currentInPos = in.tellg();
-    in.seekg(0, std::istream::end);
-    std::size_t endInPos = in.tellg();
-    in.seekg(currentInPos, std::istream::beg);
-    
-    if (in.fail()) {
-        return -1;
-    }
-    return endInPos - currentInPos;
 }

@@ -1,5 +1,6 @@
 #include "simpleenvelope.h"
 
+#include <stdint.h>
 #include <ostream>
 #include <istream>
 
@@ -9,7 +10,11 @@
 #include <arpa/inet.h>
 #endif
 
-bool SimpleEnvelope::read(std::streambuf *in)
+SimpleEnvelope::SimpleEnvelope() noexcept
+    : Envelope()
+{}
+
+bool SimpleEnvelope::read(std::streambuf *in) noexcept
 {
     std::streamsize nbRead;
     uint8_t nbKeys;
@@ -35,12 +40,12 @@ bool SimpleEnvelope::read(std::streambuf *in)
     nbRead = in->sgetn((char*) iv(), ivLen);
     if (nbRead != ivLen) { return false; }
     
-    _dataPos = in->pubseekoff(0, std::ios_base::cur, std::ios_base::in);
-    _footerPos = -1;
+    setDataPos(in->pubseekoff(0, std::ios_base::cur, std::ios_base::in));
+    setFooterPos(-1);
     return true;
 }
 
-bool SimpleEnvelope::writeHeader(std::streambuf *out)
+bool SimpleEnvelope::writeHeader(std::streambuf *out) noexcept
 {
     std::streamsize nbWrite;
     uint16_t lenBE;
@@ -62,11 +67,11 @@ bool SimpleEnvelope::writeHeader(std::streambuf *out)
     nbWrite = out->sputn((const char*) iv(), ivLen());
     if (nbWrite != ivLen()) { return false; }
     
-    _dataPos = out->pubseekoff(0, std::ios_base::cur, std::ios_base::out);
+    setDataPos(out->pubseekoff(0, std::ios_base::cur, std::ios_base::out));
     return true;
 }
 
-bool SimpleEnvelope::writeFooter(std::streambuf *)
+bool SimpleEnvelope::writeFooter(std::streambuf *) noexcept
 {
     return true;
 }

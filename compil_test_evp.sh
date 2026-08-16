@@ -7,7 +7,7 @@ BIN_DIR=./bin
 
 mkdir -p $BIN_DIR
 
-g++ src/evptool.cpp src/envelope.cpp src/simpleenvelope.cpp test/testsimpleevp.cpp -Isrc $GCC_INC $LD_LIB -o $BIN_DIR/$EXE_TEST_EVP
+g++ test/testsimpleevp.cpp -o $BIN_DIR/$EXE_TEST_EVP $EXE_INC $EXE_LD
 
 if [ $? -ne 0 ]
 then

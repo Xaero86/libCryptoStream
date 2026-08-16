@@ -16,6 +16,7 @@ bool simpleEvpTestAddKey(const EVP_CIPHER* cipherType, const char* keyFile) {
             return hasPriv && hasPub;
         }
     }
+    return false;
 }
 
 bool simpleEvpTestAddPub(const EVP_CIPHER* cipherType, const char* pubFile) {
@@ -30,6 +31,7 @@ bool simpleEvpTestAddPub(const EVP_CIPHER* cipherType, const char* pubFile) {
             return !hasPriv && hasPub;
         }
     }
+    return false;
 }
 
 bool simpleEvpTestAddKeyAndPub(const EVP_CIPHER* cipherType, const char* keyFile, const char* pubFile) {
@@ -58,6 +60,7 @@ bool simpleEvpTestAddKeyAndPub(const EVP_CIPHER* cipherType, const char* keyFile
             return hasPriv && hasPub;
         }
     }
+    return false;
 }
 
 bool simpleEvpTestSeal(const EVP_CIPHER* cipherType, const char* inFile, const char* outFile, int nbPub, char* pubFiles[]) {
@@ -76,6 +79,7 @@ bool simpleEvpTestSeal(const EVP_CIPHER* cipherType, const char* inFile, const c
         std::ofstream out(outFile, std::ios::binary);
         return tool.seal(out, in);
     }
+    return false;
 }
 
 bool simpleEvpTestOpen(const EVP_CIPHER* cipherType, const char* inFile, const char* outFile, const char* keyFile) {
@@ -92,6 +96,7 @@ bool simpleEvpTestOpen(const EVP_CIPHER* cipherType, const char* inFile, const c
         std::ofstream out(outFile, std::ios::binary);
         return tool.open(out, in);
     }
+    return false;
 }
 
 int main(int argc, char* argv[]) {

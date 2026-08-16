@@ -1,36 +1,34 @@
-#ifndef ENVELOPE_H
-#define ENVELOPE_H
+#ifndef ENVELOPE_IMPL_H
+#define ENVELOPE_IMPL_H
 
 #include <memory>
 #include <vector>
 #include <streambuf>
 
-class Envelope
+class Envelope::EnvelopeImpl
 {
 public:
-    explicit Envelope() : _dataPos(-1), _footerPos(-1) {}
+    explicit EnvelopeImpl() noexcept : _dataPos(-1), _footerPos(-1) {}
 
-    Envelope(const Envelope&) = delete;
-    Envelope& operator=(const Envelope&) = delete;
+    EnvelopeImpl(const EnvelopeImpl&) = delete;
+    EnvelopeImpl& operator=(const EnvelopeImpl&) = delete;
     
-    virtual void reset();
+    virtual void reset() noexcept;
     
-    std::size_t ivLen() const;
-    unsigned char* iv() const;
-    void resetIv(std::size_t ivLen);
+    std::size_t ivLen() const noexcept;
+    unsigned char* iv() const noexcept;
+    void resetIv(std::size_t ivLen) noexcept;
     
-    std::size_t nbKeys() const;
-    std::size_t keyLen(std::size_t index) const;
-    unsigned char* key(std::size_t index) const;
-    unsigned char* addKey(std::size_t keyLen);
-    void setKeyLen(std::size_t index, std::size_t keyLen);
+    std::size_t nbKeys() const noexcept;
+    std::size_t keyLen(std::size_t index) const noexcept;
+    unsigned char* key(std::size_t index) const noexcept;
+    unsigned char* addKey(std::size_t keyLen) noexcept;
+    void setKeyLen(std::size_t index, std::size_t keyLen) noexcept;
     
-    std::streambuf::pos_type dataPos() const    { return _dataPos; }
-    std::streambuf::pos_type footerPos() const  { return _footerPos; }
-    
-    virtual bool read(std::streambuf *in) = 0;
-    virtual bool writeHeader(std::streambuf *out) = 0;
-    virtual bool writeFooter(std::streambuf *out) = 0;
+    std::streambuf::pos_type dataPos() const noexcept           { return _dataPos; }
+    void setDataPos(std::streambuf::pos_type pos) noexcept      { _dataPos = pos; }
+    std::streambuf::pos_type footerPos() const noexcept         { return _footerPos; }
+    void setFooterPos(std::streambuf::pos_type pos) noexcept    { _footerPos = pos; }
     
 protected:
     std::streambuf::pos_type    _dataPos;
@@ -54,7 +52,7 @@ private:
         }
         InternalBuffer& operator=(const InternalBuffer&) = delete;
         
-        void reset() {
+        void reset() noexcept {
             delete[] _data;
             _data = nullptr;
             _len = 0;
@@ -72,4 +70,4 @@ private:
     std::vector<InternalBuffer> _keys;
 };
 
-#endif // ENVELOPE_TOOL_H
+#endif // ENVELOPE_IMPL_H
