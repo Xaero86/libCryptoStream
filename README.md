@@ -109,7 +109,7 @@ The resulting library can be built as a shared library:
 
 The library is intended to provide a thin C++ interface around selected OpenSSL `libcrypto` functionality while integrating naturally with the standard library's stream abstractions.
 
-The library does not implement cryptographic primitives itself. Cryptographic operations are delegated to OpenSSL, while libCryptoCpp provides stream-oriented abstractions and envelope handling around them.
+The library does not implement cryptographic primitives itself. Cryptographic operations are delegated to OpenSSL, while libCryptoStream provides stream-oriented abstractions and envelope handling around them.
 
 The two interfaces address different use cases:
 
