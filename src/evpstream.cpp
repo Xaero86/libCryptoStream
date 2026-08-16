@@ -101,7 +101,7 @@ evpbuf::evpbuf(std::streambuf* sbuf, Envelope* envelope, bool seekable)
 /***********************************************/
 // ievpbuf
 ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, std::istream &key)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
 {
     std::vector<EvpPKeyPtr> vKeys;
     
@@ -124,7 +124,7 @@ ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, con
 }
 
 ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, const secured_buffer<unsigned char> &key)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
 {
     std::vector<EvpPKeyPtr> vKeys;
     
@@ -141,7 +141,7 @@ ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, con
 }
 
 ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, const std::vector<secured_buffer<unsigned char>> &keys)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxDec(nullptr)
 {
     std::vector<EvpPKeyPtr> vKeys;
     
@@ -306,7 +306,7 @@ void ievpbuf::ievpbufimpl::resetg(int size)
 /***********************************************/
 // oevpbuf
 oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, std::istream &key)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     std::vector<EvpPKeyPtr> vKeys;
     
@@ -329,7 +329,7 @@ oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, con
 }
 
 oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, const secured_buffer<unsigned char> &key)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     std::vector<EvpPKeyPtr> vKeys;
     
@@ -346,7 +346,7 @@ oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, con
 }
 
 oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, const EVP_CIPHER* cipherType, Envelope* envelope, const std::vector<secured_buffer<unsigned char>> &keys)
-    : evpbuf(sbuf, envelope, cipherType == EVP_aes_256_ctr()), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : evpbuf(sbuf, envelope, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _evpbuf(evpbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     std::vector<EvpPKeyPtr> vKeys;
     

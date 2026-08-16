@@ -124,7 +124,7 @@ bool aesbuf::derivePassword(const EVP_CIPHER* cipherType, secured_buffer<unsigne
 /***********************************************/
 // iaesbuf
 iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, const unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     secured_buffer<unsigned char> key;
@@ -142,7 +142,7 @@ iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, con
 }
 
 iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, const unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     if (key.currentSize() != EVP_CIPHER_get_key_length(cipherType)) { return; }
@@ -159,7 +159,7 @@ iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, con
 }
 
 iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     secured_buffer<unsigned char> key;
@@ -175,7 +175,7 @@ iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, con
 }
 
 iaesbuf::iaesbufimpl::iaesbufimpl(std::streambuf* sbuf, iaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxDec(nullptr)
 {
     resetg();
     if (key.currentSize() != EVP_CIPHER_get_key_length(cipherType)) { return; }
@@ -310,7 +310,7 @@ void iaesbuf::iaesbufimpl::resetg(int size)
 /***********************************************/
 // oaesbuf
 oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter, unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     secured_buffer<unsigned char> key;
     if (!derivePassword(cipherType, key, password, salt, saltlen, iter)) { return; }
@@ -327,7 +327,7 @@ oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, con
 }
 
 oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key, unsigned char *iv, int ivLen)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     if (ivLen != EVP_CIPHER_get_iv_length(cipherType)) { return; }
     if (!createIv(cipherType)) { return; }
@@ -341,7 +341,7 @@ oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, con
 }
 
 oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<char> &password, const unsigned char *salt, int saltlen, int iter)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     secured_buffer<unsigned char> key;
     if (!derivePassword(cipherType, key, password, salt, saltlen, iter)) { return; }
@@ -359,7 +359,7 @@ oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, con
 }
 
 oaesbuf::oaesbufimpl::oaesbufimpl(std::streambuf* sbuf, oaesbuf* aesbufDecl, const EVP_CIPHER* cipherType, const secured_buffer<unsigned char> &key)
-    : aesbuf(sbuf, cipherType == EVP_aes_256_ctr()), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
+    : aesbuf(sbuf, EVP_CIPHER_get_mode(cipherType) == EVP_CIPH_CTR_MODE), _aesbuf(aesbufDecl), _uCtxEnc(nullptr), _offsetInBuffer(0)
 {
     if (!createIv(cipherType)) { return; }
     _sbuf->sputn((char*)_iv.get(), _iv.currentSize());
