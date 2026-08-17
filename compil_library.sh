@@ -1,17 +1,29 @@
 #!/bin/bash
 
-. envToSource.sh
+set -e
 
-rm -r $DELIVERY_DIR
+TOOLCHAIN="$1"
 
-mkdir -p $DELIVERY_LIB_DIR
-mkdir -p $DELIVERY_INC_DIR
-
-g++ -shared -std=c++17 -fPIC -o $DELIVERY_LIB_DIR/$LIB_FILE src/*.cpp -Isrc -IpublicInc $LIB_INC $LIB_LD
-
-if [ $? -ne 0 ]
+if [ -z "$TOOLCHAIN" ]
 then
-  exit 1
+    echo "Usage: $0 {linux|mingw|msvc}"
+    exit 1
 fi
 
-cp publicInc/*.h $DELIVERY_INC_DIR/
+source "env/${TOOLCHAIN}.env"
+
+if [ -z "$BUILD_DIR" -o -z "$DELIVERY_DIR" ]
+then
+    echo "Invalid toolchain"
+    exit 1
+fi
+
+cmake \
+    -S . \
+    -B "$BUILD_DIR" \
+    -DBUILD_TESTS=OFF \
+    -G "$CMAKE_GENERATOR" \
+    -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE"
+
+cmake --build "$BUILD_DIR" --config Release
+cmake --install "$BUILD_DIR" --config Release --prefix "$DELIVERY_DIR"
