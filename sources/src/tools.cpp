@@ -8,7 +8,7 @@ std::size_t InStreamSize(std::istream &in) noexcept
     in.seekg(currentInPos, std::istream::beg);
     
     if (in.fail()) {
-        return -1;
+        return 0;
     }
     return endInPos - currentInPos;
 }

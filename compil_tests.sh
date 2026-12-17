@@ -6,7 +6,7 @@ TOOLCHAIN="$1"
 
 if [ -z "$TOOLCHAIN" ]
 then
-    echo "Usage: $0 {linux|mingw|msvc}"
+    echo "Usage: $0 {linux|mingw|msvc|android}"
     exit 1
 fi
 

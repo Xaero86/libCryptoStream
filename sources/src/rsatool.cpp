@@ -197,6 +197,7 @@ bool RsaTool::RsaToolImpl::getPublicKey(secured_buffer<unsigned char> &out, bool
 bool RsaTool::RsaToolImpl::setKey(std::istream &key) noexcept
 {
     std::size_t keyLen = InStreamSize(key);
+    if (keyLen == 0)  { return false; }
     secured_buffer<unsigned char> keyBuf(keyLen);
     key.read((char*) keyBuf.get(), keyLen);
     if (key.gcount() != keyLen) {
@@ -275,6 +276,7 @@ bool RsaTool::RsaToolImpl::decrypt(std::ostream &out, std::istream &in) const no
     }
     
     std::size_t inLen = InStreamSize(in);
+    if (inLen == 0)  { return false; }
     std::unique_ptr<unsigned char[]> inData(new unsigned char[inLen]);
     in.read((char*) inData.get(), (std::streamsize) inLen);
     
@@ -315,6 +317,7 @@ bool RsaTool::RsaToolImpl::encrypt(std::ostream &out, std::istream &in) const no
     }
     
     std::size_t inLen = InStreamSize(in);
+    if (inLen == 0)  { return false; }
     std::unique_ptr<unsigned char[]> inData(new unsigned char[inLen]);
     in.read((char*) inData.get(), (std::streamsize) inLen);
     

@@ -73,6 +73,7 @@ struct secured_buffer final
     }
     secured_buffer& operator=(std::nullptr_t) noexcept {
         reset();
+        return *this;
     }
     secured_buffer& operator=(const secured_buffer&) = delete;
 

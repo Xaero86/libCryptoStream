@@ -9,6 +9,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY
+        "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
+    )
+endif()
 
 # ============================================================
 # Options
@@ -59,7 +64,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_RELEASE
 
 file(GLOB sources CONFIGURE_DEPENDS "sources/src/*.cpp")
 
-add_library(cryptostream SHARED
+add_library(cryptostream ${CRYPTOSTREAM_LIBRARY_TYPE}
     ${sources}
 )
 
@@ -133,6 +138,13 @@ install(
     LIBRARY DESTINATION libCryptoStream/lib
     ARCHIVE DESTINATION libCryptoStream/lib
 )
+if(MSVC)
+    install(FILES
+        "$<TARGET_PDB_FILE:cryptostream>"
+        DESTINATION libCryptoStream/bin
+        CONFIGURATIONS Debug RelWithDebInfo
+    )
+endif()
 
 install(
     DIRECTORY sources/include/cryptostream/

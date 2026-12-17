@@ -11,7 +11,7 @@ std::size_t getStreamSize(std::ifstream &stream) {
     std::size_t result = stream.tellg();
     stream.seekg(0, std::istream::beg);
     if (stream.fail()) {
-        return 1;
+        return 0;
     }
     return result;
 }

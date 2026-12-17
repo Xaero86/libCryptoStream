@@ -90,6 +90,7 @@ void EvpTool::EvpToolImpl::reset() noexcept
 bool EvpTool::EvpToolImpl::addKey(std::istream &key) noexcept
 {
     std::size_t keyLen = InStreamSize(key);
+    if (keyLen == 0)  { return false; }
     secured_buffer<unsigned char> keyBuf(keyLen);
     key.read((char*) keyBuf.get(), (int) keyLen);
     if (key.gcount() != keyLen) {
@@ -150,6 +151,8 @@ void EvpTool::EvpToolImpl::clearKeys() noexcept
         return;
     }
     _vKeys.clear();
+    _hasPrivateKey = false;
+    _hasPublicKey = false;
 }
 
 bool EvpTool::EvpToolImpl::open(std::ostream &out, std::istream &in) const noexcept

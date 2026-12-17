@@ -106,6 +106,7 @@ ievpbuf::ievpbufimpl::ievpbufimpl(std::streambuf* sbuf, ievpbuf* evpbufDecl, con
     std::vector<EvpPKeyPtr> vKeys;
     
     std::size_t keyLen = InStreamSize(key);
+    if (keyLen == 0)  { return; }
     secured_buffer<unsigned char> keyBuf(keyLen);
     key.read((char*) keyBuf.get(), (int) keyLen);
     if (key.gcount() != keyLen) { return; }
@@ -311,6 +312,7 @@ oevpbuf::oevpbufimpl::oevpbufimpl(std::streambuf* sbuf, oevpbuf* evpbufDecl, con
     std::vector<EvpPKeyPtr> vKeys;
     
     std::size_t keyLen = InStreamSize(key);
+    if (keyLen == 0)  { return; }
     secured_buffer<unsigned char> keyBuf(keyLen);
     key.read((char*) keyBuf.get(), (int) keyLen);
     if (key.gcount() != keyLen) { return; }
